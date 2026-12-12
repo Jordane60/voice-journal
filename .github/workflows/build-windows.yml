@@ -24,12 +24,16 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    env:
+      # whisper.cpp's Vulkan shader build nests deep folders; a short target
+      # dir keeps MSVC under the 260-character path limit.
+      CARGO_TARGET_DIR: C:\t
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: src-tauri -> C:\t
 
       - name: Install Vulkan SDK (build-time only; the app uses the normal GPU driver)
         shell: pwsh
