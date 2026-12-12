@@ -1,68 +1,57 @@
 # Voice Journal
 
-A small Windows tray app that turns speech into journal entries. Everything runs
-on your PC with local Whisper, so nothing is sent online.
+An offline speech-to-text journal for Windows. Speak, and your words land in a
+daily Markdown journal. Nothing leaves your PC.
 
-## Install (once)
+- **Toggle** (`Ctrl+Alt+J`): press once to start, again to stop. For long dictation.
+- **Hold to talk** (`Ctrl+Alt+K`): hold while speaking, release to stop. For quick thoughts.
+- A small pill at the bottom of the screen shows a timer and mic level while you
+  record, then a preview once the entry is saved. It never takes focus.
+- **Journal window** (left-click the tray icon): browse days, edit entries in place,
+  search, add typed entries, and start dictation from a button.
+- Speech is transcribed locally by [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+  (`large-v3-turbo` by default) on the GPU through Vulkan, which works with the
+  normal NVIDIA/AMD/Intel driver. It falls back to the CPU if no GPU is usable.
 
-1. Install **Python 3.12** from https://www.python.org/downloads/ and tick
-   "Add python.exe to PATH".
-2. Put this folder somewhere permanent, for example `C:\Users\<you>\VoiceJournal\`.
-3. Double-click **install.bat**. It sets up a private Python environment, and
-   because you have an NVIDIA card it also installs the GPU libraries.
-4. Double-click **run.bat**. A microphone icon appears in the tray. The first
-   start downloads the speech model (about 1.6 GB), so wait for the "Ready" pop-up.
-5. Optional: right-click the tray icon and tick **Start with Windows**.
-
-## Use
-
-| Mode | Hotkey | Good for |
-|---|---|---|
-| Toggle | **Ctrl+Alt+J** once to start, again to stop | Long dictation |
-| Hold-to-talk | Hold **Ctrl+Alt+K**, release to stop | Quick thoughts |
-
-Both work for any length. While you record, a small pill near the bottom of
-the screen shows a timer and your mic level. It turns amber while
-transcribing and green with a preview once the entry is saved. It never takes
-focus from the app you're in. The tray icon is red while recording and amber
-while transcribing. You can start a new capture while the last one is still being
-transcribed.
-
-Entries go to `C:\Users\<you>\Journal\`, one file per day:
+Entries are plain files, one per day:
 
 ```markdown
 # Saturday, December 12, 2026
 
-## 09:05 · quick note
+## 12:22 AM · quick note · 8s
 
 Call the bank about the card.
-
-## 21:40 · dictation
-
-Long entry text...
 ```
 
-If a transcription ever fails, the audio is kept in `Journal\_unsaved_audio\`
-so nothing is lost.
+## Getting the app
+
+Every push to `main` builds `VoiceJournal.exe` on GitHub Actions. Open the latest
+run of **Build Windows app**, download the `VoiceJournal-windows` artifact, and
+follow `INSTALL.txt`.
 
 ## Settings
 
-Right-click the tray icon, choose **Settings**, edit the file, then quit and
-restart the app. The file lives at `%APPDATA%\VoiceJournal\config.json`.
+`%APPDATA%\VoiceJournal\config.json` (tray menu > Settings, then restart):
 
-- `journal_folder`: where entries go.
-- `toggle_hotkey`, `hold_hotkey`: for example `"ctrl+alt+j"`, `"f9"`, `"right ctrl"`.
-- `model`: Whisper model on the GPU. `large-v3-turbo` is fast and accurate;
-  `large-v3` is a bit more accurate and slower.
-- `cpu_model`: used if the GPU can't be used.
-- `model_folder`: where models are downloaded (default: `models` next to the app).
-- `language`: `"en"`, or `null` to auto-detect.
-- `overlay` (the on-screen pill), `beep` (off by default), `label_entries`, `microphone` (a device name or number, `null` for default).
+| Key | Default | Meaning |
+|---|---|---|
+| `journal_folder` | `%USERPROFILE%\Journal` | Where daily files go |
+| `toggle_hotkey` | `ctrl+alt+j` | Press to start/stop dictation |
+| `hold_hotkey` | `ctrl+alt+k` | Hold to talk |
+| `model` | `large-v3-turbo` | Any whisper.cpp model name (`ggml-<model>.bin`) |
+| `language` | `en` | Empty for auto-detect |
+| `model_folder` | `models` next to the .exe | Where models are stored |
+| `use_gpu` | `true` | Use the graphics card |
+| `overlay` | `true` | Show the recording pill |
+| `label_entries` | `true` | Add "dictation"/"quick note" to headings |
+| `microphone` | Windows default | Part of an input device's name |
 
-## Troubleshooting
+## Building
 
-- Run **run-with-console.bat** to see what the app is doing.
-- The log is at `%APPDATA%\VoiceJournal\voice_journal.log`. It says whether the
-  model loaded on `cuda` (GPU) or `cpu`.
-- If hotkeys do nothing inside one particular program, that program is probably
-  running as administrator. Hotkeys from a normal app can't reach it.
+```
+cargo build --release --manifest-path src-tauri/Cargo.toml                # Vulkan (needs the Vulkan SDK)
+cargo build --release --manifest-path src-tauri/Cargo.toml --no-default-features --features cuda  # CUDA
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features cpu
+```
+
+`legacy-python/` holds the first Python version, kept for reference.

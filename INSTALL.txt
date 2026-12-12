@@ -1,0 +1,13 @@
+Voice Journal for Windows
+=========================
+
+1. Put VoiceJournal.exe in a folder of its own, for example D:\VoiceJournal\.
+2. Double-click it. A microphone icon appears in the system tray.
+   The first start downloads the speech model (about 1.6 GB) into a "models"
+   folder next to the .exe. A small pill at the bottom of the screen shows
+   the progress.
+3. Press Ctrl+Alt+J to start and stop dictation, or hold Ctrl+Alt+K for a
+   quick note. Left-click the tray icon to open your journal.
+
+Settings: right-click the tray icon > Settings, then restart the app.
+Log:      %APPDATA%\VoiceJournal\voice_journal.log

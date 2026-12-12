@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Voice Journal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <input id="search" type="search" placeholder="Search entries" autocomplete="off" spellcheck="false">
+  <div id="count" class="muted"></div>
+  <nav id="days"></nav>
+</aside>
+<main>
+  <header>
+    <div>
+      <h1 id="day-title">Journal</h1>
+      <div id="status" class="muted"></div>
+    </div>
+    <div class="actions">
+      <button id="write" title="Add a typed entry">+ Write</button>
+      <button id="folder" title="Open the folder with your Markdown files">Open folder</button>
+      <button id="record" class="primary">● Start dictation</button>
+    </div>
+  </header>
+  <section id="entries"></section>
+  <div id="empty" class="empty muted" hidden>
+    Nothing here yet. Press <b id="hk-toggle">Ctrl+Alt+J</b> to dictate, or hold <b id="hk-hold">Ctrl+Alt+K</b> for a quick note.
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

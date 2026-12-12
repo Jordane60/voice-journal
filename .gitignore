@@ -1,5 +1,13 @@
+# Python version (legacy)
 .venv/
-models/
 __pycache__/
 *.pyc
 pip-cache/
+
+# Rust / Tauri
+target/
+src-tauri/gen/
+
+# Local data never committed
+models/
+*.bin
