@@ -34,6 +34,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> C:\t
+          cache-on-failure: true
 
       - name: Install Vulkan SDK (build-time only; the app uses the normal GPU driver)
         shell: pwsh
@@ -53,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist\VoiceJournal | Out-Null
-          Copy-Item src-tauri\target\release\VoiceJournal.exe dist\VoiceJournal\
+          Copy-Item C:\t\release\VoiceJournal.exe dist\VoiceJournal\
           Copy-Item INSTALL.txt dist\VoiceJournal\
           Get-ChildItem dist\VoiceJournal | Format-Table Name, Length
 
