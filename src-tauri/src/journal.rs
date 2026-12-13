@@ -119,21 +119,69 @@ impl Journal {
         NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|e| e.to_string())
     }
 
+    /// Keeps the last 30 versions of each day in .history/<date>/.
+    fn backup(&self, date: &str, text: &str) {
+        let dir = self.dir.join(".history").join(date);
+        if fs::create_dir_all(&dir).is_err() {
+            return;
+        }
+        let name = format!("{}.md", Local::now().format("%Y%m%d-%H%M%S%.3f"));
+        let _ = fs::write(dir.join(name), text);
+        let mut old: Vec<_> = fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        old.sort();
+        while old.len() > 30 {
+            let _ = fs::remove_file(old.remove(0));
+        }
+    }
+
     pub fn read_day(&self, date: &str) -> Result<DayText, String> {
         let path = self.day_file(Self::parse(date)?);
         let text = read_or_empty(&path).map_err(|e| e.to_string())?;
         Ok(DayText { date: date.into(), text })
     }
 
-    /// Saves your edits. `base` is the text you started editing from. Captures
-    /// only ever add to the end of a file, so anything added on disk since then
-    /// is kept after your edits instead of being overwritten.
-    pub fn save_day(&self, date: &str, edited: &str, base: &str) -> Result<DayText, String> {
+    /// Saves your edits. `base` is the text you started editing from and
+    /// `deleted` is how many entries you deleted on purpose.
+    ///
+    /// Safety rules, so a save can never silently lose entries:
+    /// * If the file on disk no longer starts with `base`, it changed in a way
+    ///   other than a new capture being appended, and the save is refused.
+    /// * If your edited text has fewer entries than `base` minus `deleted`, the
+    ///   save is refused.
+    /// * Captures only ever add to the end of a file, so anything appended on
+    ///   disk since `base` is kept after your edits.
+    /// * The previous version is copied to `.history` before every save.
+    pub fn save_day(
+        &self,
+        date: &str,
+        edited: &str,
+        base: &str,
+        deleted: usize,
+    ) -> Result<DayText, String> {
         let path = self.day_file(Self::parse(date)?);
         let _g = self.lock.lock().unwrap();
+        let edited = normalize_newlines(edited);
+        let base = normalize_newlines(base);
         let disk = read_or_empty(&path).map_err(|e| e.to_string())?;
-        let tail = disk.strip_prefix(base).unwrap_or("");
-        let mut merged = edited.to_string();
+        let Some(tail) = disk.strip_prefix(base.as_str()) else {
+            crate::log(&format!("Refused save of {date}: file changed on disk"));
+            return Err("The file changed outside the journal window, so nothing was saved. \
+                        Reopen the day to see the latest version."
+                .into());
+        };
+        let need = count_entries(&base).saturating_sub(deleted);
+        if count_entries(&edited) < need {
+            crate::log(&format!(
+                "Refused save of {date}: {} entries would become {} (deleted {deleted})",
+                count_entries(&base),
+                count_entries(&edited)
+            ));
+            return Err("That save would have removed entries, so nothing was saved.".into());
+        }
+        if !disk.is_empty() {
+            self.backup(date, &disk);
+        }
+        let mut merged = edited.clone();
         if !tail.trim().is_empty() {
             if !merged.ends_with('\n') {
                 merged.push('\n');
@@ -151,9 +199,20 @@ impl Journal {
     }
 }
 
+/// Files written by the Python version (or edited in Notepad) use Windows line
+/// endings; everything inside the app works with "\n".
+fn normalize_newlines(s: &str) -> String {
+    s.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// Number of "## " entry headings.
+pub fn count_entries(s: &str) -> usize {
+    s.lines().filter(|l| l.starts_with("## ")).count()
+}
+
 fn read_or_empty(path: &Path) -> std::io::Result<String> {
     match fs::read_to_string(path) {
-        Ok(s) => Ok(s),
+        Ok(s) => Ok(normalize_newlines(s.trim_start_matches('\u{feff}'))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(e) => Err(e),
     }
@@ -165,7 +224,9 @@ mod tests {
     use chrono::TimeZone;
 
     fn tmp_journal() -> Journal {
-        let dir = std::env::temp_dir().join(format!("vj-test-{}", std::process::id()));
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("vj-test-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         Journal::new(dir)
     }
@@ -194,7 +255,7 @@ mod tests {
         // A capture lands while the user is editing.
         j.append(&t, "Arrived later.", None, 2.0).unwrap();
         let edited = base.replace("Original.", "Edited.");
-        let saved = j.save_day("2026-12-13", &edited, &base).unwrap().text;
+        let saved = j.save_day("2026-12-13", &edited, &base, 0).unwrap().text;
         assert!(saved.contains("Edited."));
         assert!(saved.contains("Arrived later."));
         assert!(!saved.contains("Original."));
@@ -202,5 +263,29 @@ mod tests {
         let days = j.list_days("later");
         assert_eq!(days.len(), 1);
         assert!(j.list_days("nothing-like-this").is_empty());
+    }
+
+    #[test]
+    fn crlf_files_and_refusals() {
+        let j = tmp_journal();
+        let path = j.dir.join("2026-12-12.md");
+        let crlf = "# Saturday, December 12, 2026\r\n\r\n## 00:22 · dictation\r\n\r\nHello\r\n\r\n## 00:23 · quick note\r\n\r\nBye\r\n\r\n";
+        fs::write(&path, crlf).unwrap();
+        let base = j.read_day("2026-12-12").unwrap().text;
+        assert!(!base.contains('\r'));
+        assert_eq!(count_entries(&base), 2);
+        // Dropping entries without deleting them on purpose is refused, file untouched.
+        let empty = "# Saturday, December 12, 2026\n\n";
+        assert!(j.save_day("2026-12-12", empty, &base, 0).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), crlf);
+        // A stale base (file changed underneath) is refused.
+        assert!(j.save_day("2026-12-12", &base, "# something else\n", 0).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), crlf);
+        // Deleting one entry on purpose works, and the old version is backed up.
+        let one = base.replace("## 00:23 · quick note\n\nBye\n\n", "");
+        let saved = j.save_day("2026-12-12", &one, &base, 1).unwrap().text;
+        assert_eq!(count_entries(&saved), 1);
+        let hist: Vec<_> = fs::read_dir(j.dir.join(".history").join("2026-12-12")).unwrap().collect();
+        assert_eq!(hist.len(), 1);
     }
 }

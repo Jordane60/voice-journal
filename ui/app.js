@@ -18,6 +18,8 @@ let doc = null;         // {preamble, entries:[{heading, body}]}
 let saveTimer = null;
 let reloadWanted = false;
 let staleFrom = -1;     // entries from this index arrived but aren't drawn yet
+let dirty = false;      // true only after you actually change something
+let deleted = 0;        // entries you deleted on purpose since the last save
 let lastStatus = { recording: false, pending: 0, model: "" };
 
 // ---------------------------------------------------------------- markdown
@@ -87,6 +89,8 @@ async function openDay(date, { scrollEnd = false } = {}) {
   const r = await invoke("read_day", { date });
   base = r.text;
   doc = parse(base);
+  dirty = false;
+  deleted = 0;
   render({ scrollEnd });
   markActive();
 }
@@ -127,6 +131,8 @@ function card(e, i, fresh) {
       return;
     }
     doc.entries.splice(i, 1);
+    deleted += 1;
+    dirty = true;
     render();
     scheduleSave(0);
   };
@@ -137,7 +143,10 @@ function card(e, i, fresh) {
   body.spellcheck = true;
   body.textContent = e.body;
   body.oninput = () => {
-    doc.entries[i].body = body.innerText;
+    const text = body.innerText;
+    if (text.trim() === doc.entries[i].body.trim()) return; // nothing really changed
+    doc.entries[i].body = text;
+    dirty = true;
     scheduleSave();
   };
   body.onblur = async () => {
@@ -174,11 +183,13 @@ async function flushSave() {
 
 async function save() {
   saveTimer = null;
-  if (!current || !doc) return;
+  // Only ever write after a real edit, delete or typed entry.
+  if (!current || !doc || !dirty) { showStatus(); return; }
   const text = serialize(doc);
-  if (text === base) { showStatus(); return; }
   try {
-    const r = await invoke("save_day", { date: current, text, base });
+    const r = await invoke("save_day", { date: current, text, base, deleted });
+    dirty = false;
+    deleted = 0;
     base = r.text;
     if (r.text !== text) {
       // A new capture arrived while you were editing; it was kept.
@@ -191,7 +202,14 @@ async function save() {
     setTimeout(showStatus, 1500);
     loadDays();
   } catch (err) {
-    els.status.textContent = "Could not save: " + err;
+    // The file is left untouched; reload it so what you see matches the disk.
+    els.status.textContent = String(err);
+    dirty = false;
+    deleted = 0;
+    const r = await invoke("read_day", { date: current });
+    base = r.text;
+    doc = parse(base);
+    if (!editing()) render();
   }
 }
 
@@ -200,7 +218,7 @@ async function reloadFromDisk() {
   if (!current) return;
   const before = doc ? doc.entries.length : 0;
   const r = await invoke("read_day", { date: current });
-  if (r.text === base) return;
+  if (r.text === base || dirty) return;
   base = r.text;
   doc = parse(base);
   render({ scrollEnd: true, freshFrom: before });
@@ -260,6 +278,7 @@ els.write.onclick = async () => {
   if (current !== today()) await openDay(today());
   if (!doc.preamble.trim()) doc.preamble = `# ${dayTitle(current)}\n\n`;
   doc.entries.push({ heading: `${clockNow()} · typed`, body: "" });
+  dirty = true;
   render({ scrollEnd: true });
   const bodies = els.entries.querySelectorAll(".body");
   bodies[bodies.length - 1]?.focus();

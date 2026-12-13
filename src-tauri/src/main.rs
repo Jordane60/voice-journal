@@ -550,8 +550,14 @@ fn read_day(app: AppHandle, date: String) -> Result<DayText, String> {
 }
 
 #[tauri::command]
-fn save_day(app: AppHandle, date: String, text: String, base: String) -> Result<DayText, String> {
-    state(&app).journal.save_day(&date, &text, &base)
+fn save_day(
+    app: AppHandle,
+    date: String,
+    text: String,
+    base: String,
+    deleted: usize,
+) -> Result<DayText, String> {
+    state(&app).journal.save_day(&date, &text, &base, deleted)
 }
 
 #[tauri::command]
