@@ -47,6 +47,26 @@ pub fn log(msg: &str) {
     }
 }
 
+/// Sends whisper.cpp / ggml messages (GPU device, model load steps, errors)
+/// to our log file, so problems on the user's PC can be diagnosed.
+struct WhisperLog;
+impl log::Log for WhisperLog {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Info
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            let msg = r.args().to_string();
+            let msg = msg.trim();
+            if !msg.is_empty() {
+                crate::log(&format!("[whisper {}] {msg}", r.level()));
+            }
+        }
+    }
+    fn flush(&self) {}
+}
+static WHISPER_LOG: WhisperLog = WhisperLog;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mode {
     Toggle,
@@ -286,7 +306,20 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
     })
     .and_then(|path| {
         set_model("Loading speech model...");
+        log(&format!("Loading {} (GPU: {})", path.display(), st.cfg.use_gpu));
         let t0 = Instant::now();
+        // Watchdog: say so in the log and the overlay if loading hangs.
+        let app_w = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(90));
+            let st = state(&app_w);
+            if st.model.lock().unwrap().starts_with("Loading") {
+                log("Model still loading after 90 s; it may be stuck. Quit and restart the app.");
+                *st.model.lock().unwrap() = "Speech model stuck loading: quit and restart".into();
+                refresh(&app_w);
+                overlay(&app_w, "done", "Speech model stuck loading", "Quit from the tray and start again", false);
+            }
+        });
         let t = match transcribe::Transcriber::load(&path, st.cfg.use_gpu, &st.cfg.language) {
             Ok(t) => t,
             Err(e) if st.cfg.use_gpu => {
@@ -595,6 +628,8 @@ fn recording_elapsed(app: AppHandle) -> f64 {
 // ------------------------------------------------------------------ main
 
 fn main() {
+    let _ = log::set_logger(&WHISPER_LOG).map(|()| log::set_max_level(log::LevelFilter::Info));
+    whisper_rs::install_logging_hooks();
     let cfg = Config::load();
     log(&format!("Starting Voice Journal {}", env!("CARGO_PKG_VERSION")));
     let toggle_sc = Shortcut::from_str(&cfg.toggle_hotkey)
