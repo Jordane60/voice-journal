@@ -46,6 +46,7 @@ pub fn settings_state(app: AppHandle) -> Result<Settings, String> {
 
 #[tauri::command]
 pub fn save_settings(app: AppHandle, mut controls: config::Controls) -> Result<Settings, String> {
+    controls.capture_rules.normalize()?;
     controls.toggle_hotkey = controls.toggle_hotkey.trim().to_owned();
     controls.hold_hotkey = controls.hold_hotkey.trim().to_owned();
     let toggle = Shortcut::from_str(&controls.toggle_hotkey)
@@ -64,6 +65,7 @@ pub fn save_settings(app: AppHandle, mut controls: config::Controls) -> Result<S
     controls
         .save()
         .map_err(|e| format!("Could not save settings: {e}"))?;
+    *state(&app).capture_rules.lock().unwrap() = controls.capture_rules;
     *state(&app).microphone.lock().unwrap() = controls.microphone;
     settings_state(app)
 }

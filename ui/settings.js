@@ -1,6 +1,6 @@
 const settingsForm = $("settings-form");
 const micSelect = $("settings-mic");
-const settingFields = ["journal_folder", "microphone", "toggle_hotkey", "hold_hotkey"];
+const settingFields = ["journal_folder", "microphone", "toggle_hotkey", "hold_hotkey", "capture_rules"];
 let settingsState = null;
 let microphones = [];
 let micSample = null;
@@ -8,8 +8,49 @@ let micPlayback = null;
 let micGeneration = 0;
 let micBusy = false;
 
+function readRules() {
+  const phrases = id => $(id).value.split(",").map(value => value.trim()).filter(Boolean);
+  return {
+    mode: settingsForm.elements.detection.value,
+    tasks: phrases("task-phrases"),
+    reminders: phrases("reminder-phrases"),
+  };
+}
+
+let previewRequest = 0;
+$("voice-rules").oninput = () => {
+  previewRequest++;
+  $("try-result").textContent = "";
+};
+$("try-button").onclick = async () => {
+  const request = ++previewRequest;
+  const result = $("try-result");
+  const text = $("try-text").value.trim();
+  result.classList.remove("error");
+  if (!text) {
+    result.textContent = "Type an example first.";
+    $("try-text").focus();
+    return;
+  }
+  try {
+    const items = await invoke("preview_capture", { text, rules: readRules() });
+    if (request === previewRequest) result.textContent = items.join("\n") || "Journal entry only";
+  } catch (error) {
+    if (request !== previewRequest) return;
+    result.classList.add("error");
+    result.textContent = String(error);
+  }
+};
+$("try-text").onkeydown = event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("try-button").click();
+  }
+};
+
 function readControls() {
   return {
+    capture_rules: readRules(),
     journal_folder: $("settings-folder").value.trim(),
     microphone: micSelect.value || null,
     toggle_hotkey: $("settings-toggle").value.trim(),
@@ -32,6 +73,9 @@ function renderSettings(state) {
   $("settings-folder").value = saved.journal_folder;
   $("settings-toggle").value = saved.toggle_hotkey;
   $("settings-hold").value = saved.hold_hotkey;
+  settingsForm.elements.detection.value = saved.capture_rules.mode;
+  $("task-phrases").value = saved.capture_rules.tasks.join(", ");
+  $("reminder-phrases").value = saved.capture_rules.reminders.join(", ");
   fillMicOptions(saved.microphone);
   $("active-folder").textContent = state.active_folder;
   $("active-mic").textContent = microphones.find((mic) => mic.value === (state.active_microphone || ""))?.label
@@ -51,7 +95,7 @@ function settingsMessage(text, failed = false) {
 
 function updateSettingsButtons() {
   const controls = readControls();
-  const changed = settingsState && settingFields.some((key) => controls[key] !== settingsState.saved[key]);
+  const changed = settingsState && settingFields.some((key) => JSON.stringify(controls[key]) !== JSON.stringify(settingsState.saved[key]));
   $("save-settings").disabled = !changed;
   $("restart-settings").disabled = Boolean(changed);
 }
@@ -127,7 +171,7 @@ settingsForm.onsubmit = async (event) => {
   try {
     const state = await invoke("save_settings", { controls: readControls() });
     renderSettings(state);
-    if (!state.restart_needed) settingsMessage("Settings saved. The microphone is ready for your next capture.");
+    if (!state.restart_needed) settingsMessage("Settings saved. Voice changes apply to your next capture.");
   } catch (error) {
     settingsMessage(String(error), true);
     updateSettingsButtons();

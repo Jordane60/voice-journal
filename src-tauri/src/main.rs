@@ -154,6 +154,7 @@ struct State {
     tasks: tasks::Tasks,
     requested_view: Mutex<Option<Destination>>,
     rec: Recorder,
+    capture_rules: Mutex<config::CaptureRules>,
     microphone: Mutex<Option<String>>,
     mic_testing: AtomicBool,
     test_reminder: Mutex<Option<DateTime<Local>>>,
@@ -442,7 +443,8 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
                             heading: journal::entry_heading(&job.started, label, secs),
                             transcript: text.trim().into(),
                         };
-                        let result = st.tasks.capture(entry.clone(), job.started);
+                        let rules = st.capture_rules.lock().unwrap().clone();
+                        let result = st.tasks.capture(entry.clone(), job.started, &rules);
                         match result {
                             Ok(result) if result.added > 0 || result.review > 0 => {
                                 tasks_changed(&app);
@@ -1106,6 +1108,7 @@ fn main() {
     let st: S = Arc::new(State {
         tasks: tasks::Tasks::new(&journal.dir),
         requested_view: Mutex::new(None),
+        capture_rules: Mutex::new(cfg.capture_rules.clone()),
         microphone: Mutex::new(cfg.microphone.clone()),
         mic_testing: AtomicBool::new(false),
         test_reminder: Mutex::new(None),
@@ -1187,6 +1190,7 @@ fn main() {
             open_capture_result,
             settings::settings_state,
             settings::save_settings,
+            tasks::preview_capture,
             settings::pick_journal_folder,
             settings::list_microphones,
             settings::test_microphone,

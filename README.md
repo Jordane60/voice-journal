@@ -31,14 +31,21 @@ Call the bank about the card.
 
 ## Tasks and reminders
 
-Start a dictation with “Task, call the bank” to add an item to **Tasks**.
+In **Settings → Voice tasks**, choose **Keyword** (default) to require a saved
+phrase for each item. Edit both comma-separated lists to replace the defaults.
+**Auto** also recognizes common English commands like “Buy milk” and “I need to
+call Mia at 4 PM.” It uses local rules and can mistake ordinary speech for a task.
+Preview a sentence with unsaved settings without creating a task or journal entry.
+Rescheduling existing reminders still requires confirmation in either mode.
+
+With the default phrases, start a dictation with “Task, call the bank” to add an item to **Tasks**.
 Say “Remind me to call the bank in 30 minutes” or “Remind me to call the bank
 tomorrow at 9 AM” to schedule a reminder. The whole dictation also stays in the
 journal. With no day or AM/PM, “at 8:05” means the next occurrence of 8:05.
 If the app can't parse a time, it tells you the task was saved without a reminder.
 
 **Today** shows overdue and upcoming reminders for the day, plus recent
-captures. A recording can create several linked items. Try “Email Sam and
+captures. A recording can create several linked items. Try “Task, email Sam and
 remind me to call the bank at 4.” A reminder with an unclear time goes to
 **Review**, where you can set a time or keep the task without one.
 

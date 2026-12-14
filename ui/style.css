@@ -565,6 +565,17 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   background: var(--surface); border-radius: 13px;
 }
 .settings-card h2 { font-size: 16px; }
+.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mode-options label {
+  display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; align-content: start;
+  padding: 12px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer;
+}
+.mode-options label:has(:checked) { color: var(--accent); background: #b7ebc10a; border-color: #9fd4ac88; }
+.mode-options input { width: 15px; margin: 0; accent-color: var(--accent); }
+.mode-options span { grid-column: 2; font-size: 12px; color: var(--muted); font-weight: 400; }
+.try-phrase { border-top: 1px solid var(--line); display: grid; gap: 8px; padding-top: 12px; }
+#try-result { white-space: pre-line; overflow-wrap: anywhere; }
+#try-result:not(.error) { color: var(--accent); }
 .settings-active {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 16px;
   border-bottom: 1px solid var(--line); padding-bottom: 10px;
