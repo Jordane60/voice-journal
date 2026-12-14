@@ -1,5 +1,11 @@
 # Voice Journal guide
 
+- **Quick capture** (`Ctrl+Alt+N`) opens a floating text box while Voice Journal
+  is running. Press Enter to save a typed entry to today's journal or Shift+Enter
+  for a line break. Escape hides the draft in memory until the app quits.
+  Typed entries don't trigger voice task rules.
+- **Open Journal** (`Ctrl+Alt+O`) brings the journal reader forward from any app.
+  Change either shortcut in **Settings → Global shortcuts**, then restart to apply.
 - **Toggle** (`Ctrl+Alt+J`): press once to start, again to stop. For long dictation.
 - **Hold to talk** (`Ctrl+Alt+K`): hold while speaking, release to stop. For quick thoughts.
 - A small pill shows a timer and a rolling waveform of your microphone level.
@@ -92,6 +98,8 @@ the file include:
 | `journal_folder` | `%USERPROFILE%\Journal` | Where daily files go |
 | `toggle_hotkey` | `ctrl+alt+j` | Press to start/stop dictation |
 | `hold_hotkey` | `ctrl+alt+k` | Hold to talk |
+| `quick_hotkey` | `ctrl+alt+n` | Open quick capture |
+| `journal_hotkey` | `ctrl+alt+o` | Open the Journal view |
 | `model` | `large-v3-turbo` | Any whisper.cpp model name (`ggml-<model>.bin`) |
 | `language` | `en` | Empty for auto-detect |
 | `model_folder` | `models` next to the .exe | Where models are stored |
