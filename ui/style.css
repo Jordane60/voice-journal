@@ -354,6 +354,28 @@ kbd {
   padding: 13px 0;
   border-top: 1px solid var(--line);
 }
+#task-list .task-row {
+  background: var(--surface); align-items: center; border: 1px solid var(--line);
+  padding: 12px 15px; border-radius: 12px; margin-bottom: 6px;
+}
+#task-list .task-row:hover, #task-list .task-row:focus-within { border-color: #a2cfb04d; }
+#task-list .task-check { margin-top: 0; }
+.task-section h2 { font-size: 13px; font-weight: 600; margin: 17px 2px 8px; }
+.task-section:first-child h2 { margin-top: 0; }
+.task-section h2:not(.overdue) { color: var(--muted); }
+.task-row .task-meta { margin-top: 4px; gap: 5px 9px; }
+.task-row .task-meta time, .task-row .task-meta span {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+}
+.task-row .task-meta time { padding: 1px 7px; border-radius: 5px; background: #ace9c011; }
+.task-row .task-meta time.overdue { background: #ffab9415; }
+.task-row .task-meta .glyph { width: 13px; height: 13px; color: inherit; }
+.task-action { display: grid; place-items: center; padding: 6px; }
+.task-action .glyph { width: 16px; height: 16px; }
+.task-action:hover { color: var(--text); }
+.task-action[title="Delete"]:hover { color: var(--danger); }
+#new-task { color: var(--accent-ink); background: var(--accent); font-weight: 600; }
+#new-task:hover { filter: brightness(1.08); }
 .task-check {
   display: grid;
   place-items: center;
@@ -501,15 +523,31 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   min-height: 0;
   border: 1px solid #43594e;
   border-radius: 15px;
-  background: linear-gradient(145deg, #263c30, #181f1c 64%);
+  background: radial-gradient(ellipse at 0 0, #5e503740, transparent 69%), linear-gradient(125deg, #263b32, #18241f 78%);
+  box-shadow: inset 0 1px #ffffff0f;
   padding: 12px 15px;
 }
 .reminder-header, .reminder-actions { display: flex; align-items: center; gap: 7px; }
 .reminder-header { font-size: 12px; font-weight: 650; color: var(--accent); }
-.reminder-header .wave { transform: scale(.72); }
+.bell-mark {
+  width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 10px; color: var(--warm); background: #ffcf8520;
+}
+.reminder-header { color: #e0e9de; }
+#reminder-time { margin-left: auto; color: var(--warm); font-weight: 500; font-variant-numeric: tabular-nums; }
+#dismiss-reminders { margin-left: 0; color: var(--muted); }
+#complete-reminder { display: flex; gap: 4px; align-items: center; }
+#complete-reminder .glyph { width: 14px; height: 14px; stroke-width: 2.3; }
+.reminder-card.testing .bell-mark { color: var(--accent); background: #b7ebc116; }
+.reminder-actions { border-top: 1px solid var(--line); padding-top: 9px; }
+.reminder-actions button { padding-inline: 10px; }
+.reminder-actions #open-tasks { padding-inline: 3px; color: var(--accent); }
 .icon-button { border-color: transparent; background: transparent; margin-left: auto; padding: 0 7px; font-size: 19px; line-height: 1.2; }
-.reminder-content { flex: 1; min-height: 0; overflow: auto; padding: 8px 1px; }
-#reminder-title { font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.reminder-content { flex: 1; min-height: 0; overflow: auto; padding: 11px 1px 3px; }
+#reminder-title {
+  font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
 #reminder-detail, #reminder-error { margin-top: 4px; font-size: 12px; }
 .reminder-actions { justify-content: flex-end; margin-top: 5px; }
 .reminder-actions button { font-size: 12px; }
@@ -565,6 +603,17 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   background: var(--surface); border-radius: 13px;
 }
 .settings-card h2 { font-size: 16px; }
+.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mode-options label {
+  display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; align-content: start;
+  padding: 12px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer;
+}
+.mode-options label:has(:checked) { color: var(--accent); background: #b7ebc10a; border-color: #9fd4ac88; }
+.mode-options input { width: 15px; margin: 0; accent-color: var(--accent); }
+.mode-options span { grid-column: 2; font-size: 12px; color: var(--muted); font-weight: 400; }
+.try-phrase { border-top: 1px solid var(--line); display: grid; gap: 8px; padding-top: 12px; }
+#try-result { white-space: pre-line; overflow-wrap: anywhere; }
+#try-result:not(.error) { color: var(--accent); }
 .settings-active {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 16px;
   border-bottom: 1px solid var(--line); padding-bottom: 10px;
@@ -618,7 +667,11 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .capture-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; }
 .capture-pill.busy .capture-mark { color: var(--warm); }
 .capture-pill.rec .capture-mark, .capture-pill.fail .capture-mark { color: var(--danger); }
-.capture-mark .bars { display: none; align-items: center; gap: 2px; height: 32px; }
+.capture-mark .bars {
+  display: none; align-items: center; gap: 2px; height: 32px;
+  /* Keep a little more contrast on the right where live samples arrive. */
+  mask-image: linear-gradient(to right, #0001, #000 19%, #000 83%, #0004);
+}
 .capture-mark .bars i {
   width: 2px; height: var(--level, 3px); border-radius: 2px; background: currentColor;
 }
@@ -643,7 +696,7 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .tray-actions .glyph { width: 16px; height: 16px; }
 .tray-actions button { padding-inline: 9px; gap: 10px; }
 .tray-actions [data-action="quit"]:hover { color: var(--danger); }
-.reminder-card { background: linear-gradient(125deg, #23392f, #18221e 70%); border-color: #43594e; }
+
 .capture-pill.done .capture-dot {
   width: 8px; height: 14px; border: solid currentColor; border-width: 0 2px 2px 0;
   border-radius: 0; background: transparent; transform: translateY(-2px) rotate(45deg);
@@ -654,6 +707,7 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   .today-grid:has(.review-callout[hidden]) { grid-template-areas: "schedule" "captures"; }
   .schedule-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .schedule-heading { grid-column: 1/-1; }
+  #settings-view .scroll-content { scroll-padding-bottom: 74px; }
   .journal-header, #entries { padding-inline: 16px; }
   .journal-history { flex-basis: 145px; padding-inline: 8px; }
   .entry .meta { flex-wrap: wrap; }

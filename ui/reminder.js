@@ -13,8 +13,14 @@ let busy = false;
 
 function render() {
   const current = reminders[0];
+  document.querySelector(".reminder-card").classList.toggle("testing", current?.id === 0);
   title.textContent = current?.title || "";
   title.title = current?.title || "";
+  const due = current?.due && new Date(current.due);
+  $("reminder-time").textContent = due ? due.toLocaleString(undefined, {
+    ...(due.toDateString() === new Date().toDateString() ? {} : {month: "short", day: "numeric"}),
+    hour: "numeric", minute: "2-digit"
+  }) : "";
   detail.textContent = current?.id === 0 ? "Test only" : reminders.length > 1 ? `${reminders.length - 1} more due` : "Reminder due";
   snooze.hidden = current?.id === 0;
   for (const button of [dismiss, complete, snooze]) button.disabled = busy || !current;
@@ -25,8 +31,12 @@ async function refreshReminders() {
   try {
     const tasks = await invoke("due_reminders");
     if (version !== request) return;
+    const previous = reminders[0]?.id;
     reminders = tasks.sort((a, b) => Number(b.id === 0) - Number(a.id === 0) || Date.parse(a.due) - Date.parse(b.due) || a.id - b.id);
     render();
+    if (reminders.length && previous !== reminders[0].id && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelector(".bell-mark .glyph").animate([0, -15, 12, -8, 4, 0].map(deg => ({ transform: "rotate(" + deg + "deg)" })), { duration: 520 });
+    }
   } catch (message) {
     if (version === request) showError(message);
   }

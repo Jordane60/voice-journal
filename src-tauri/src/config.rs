@@ -4,7 +4,50 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CaptureRules {
+    pub mode: CaptureMode,
+    pub tasks: Vec<String>,
+    pub reminders: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptureMode { Keyword, Auto }
+
+impl Default for CaptureRules {
+    fn default() -> Self {
+        Self {
+            mode: CaptureMode::Keyword,
+            tasks: ["task", "new task", "this is a task", "add a task to"].map(String::from).into(),
+            reminders: ["remind me", "i need a reminder"].map(String::from).into(),
+        }
+    }
+}
+
+impl CaptureRules {
+    pub fn normalize(&mut self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
+        for phrases in [&mut self.tasks, &mut self.reminders] {
+            if phrases.is_empty() || phrases.len() > 20 {
+                return Err("Enter 1 to 20 phrases in each list.".into());
+            }
+            for phrase in phrases {
+                *phrase = phrase.split_whitespace().collect::<Vec<_>>().join(" ");
+                if phrase.chars().count() > 60 || !phrase.chars().any(char::is_alphanumeric) {
+                    return Err("Use a word or phrase up to 60 characters long.".into());
+                }
+                if !seen.insert(phrase.to_lowercase()) {
+                    return Err(format!("Use “{phrase}” only once across both lists."));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Controls {
+    pub capture_rules: CaptureRules,
     pub journal_folder: String,
     pub microphone: Option<String>,
     pub toggle_hotkey: String,
@@ -14,6 +57,7 @@ pub struct Controls {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    pub capture_rules: CaptureRules,
     /// Where daily Markdown files go.
     pub journal_folder: String,
     /// Press once to start, again to stop.
@@ -48,6 +92,7 @@ impl Default for Config {
             use_gpu: true,
             overlay: true,
             label_entries: true,
+            capture_rules: CaptureRules::default(),
             microphone: None,
         }
     }
@@ -81,6 +126,7 @@ pub fn exe_dir() -> PathBuf {
 impl Config {
     pub fn controls(&self) -> Controls {
         Controls {
+            capture_rules: self.capture_rules.clone(),
             journal_folder: self.journal_folder.clone(),
             microphone: self.microphone.clone(),
             toggle_hotkey: self.toggle_hotkey.clone(),

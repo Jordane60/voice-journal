@@ -92,6 +92,25 @@
       </header>
       <div class="scroll-content">
         <form id="settings-form" class="settings-form task-content">
+          <section class="settings-card" id="voice-rules" aria-labelledby="rules-title">
+            <h2 id="rules-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#wave"/></svg>Voice tasks</h2>
+            <div class="mode-options" role="radiogroup" aria-label="Voice task detection">
+              <label><input type="radio" name="detection" value="keyword" checked>Keyword
+                <span>Start each task or reminder with a phrase below.</span></label>
+              <label><input type="radio" name="detection" value="auto">Auto
+                <span>Also catch direct requests like “Buy milk” or “I need to call Mia.”</span></label>
+            </div>
+            <label for="task-phrases">Task phrases</label>
+            <input id="task-phrases" required placeholder="Task, To do, Add to my list">
+            <label for="reminder-phrases">Reminder phrases</label>
+            <input id="reminder-phrases" required placeholder="Remind me, Alert me">
+            <p class="muted">Separate phrases with commas. A reminder without a clear time goes to Review.</p>
+            <div class="try-phrase">
+              <label for="try-text">Try a sentence without saving it</label>
+              <div class="settings-row"><input id="try-text" maxlength="450" placeholder="Remind me to call Mia at 4 PM"><button type="button" id="try-button">Preview</button></div>
+              <p id="try-result" role="status"></p>
+            </div>
+          </section>
           <section class="settings-card" aria-labelledby="storage-title">
             <h2 id="storage-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Journal folder</h2>
             <div class="settings-active"><span>Active folder</span><code id="active-folder"></code></div>
@@ -188,7 +207,7 @@
           <ul id="task-list" class="task-list"></ul>
           <div id="task-empty" class="empty" hidden>
             <h2 id="task-empty-title"></h2>
-            <p id="task-examples">Try saying “Task, pick up groceries” or “Remind me to call Mia tomorrow at 9 AM.”</p>
+            <p id="task-examples">Add a task above or choose your voice phrases in Settings.</p>
           </div>
         </div>
       </div>

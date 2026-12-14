@@ -1,3 +1,4 @@
+use crate::config::{CaptureMode, CaptureRules};
 use chrono::{
     DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone,
     Weekday,
@@ -240,8 +241,13 @@ impl Tasks {
         })
     }
 
-    pub fn capture(&self, entry: Entry, when: DateTime<Local>) -> Result<CaptureResult, String> {
-        let parsed = capture_items(&entry.transcript, when);
+    pub fn capture(
+        &self,
+        entry: Entry,
+        when: DateTime<Local>,
+        rules: &CaptureRules,
+    ) -> Result<CaptureResult, String> {
+        let parsed = capture_items(&entry.transcript, when, rules);
         let change = parse_move(&entry.transcript);
         let mut result = CaptureResult::default();
         if parsed.is_empty() && change.is_none() {
@@ -398,10 +404,14 @@ pub struct CaptureTask<'a> {
     pub reminder_requested: bool,
 }
 
-fn capture_items(text: &str, when: DateTime<Local>) -> Vec<CaptureTask<'_>> {
+fn capture_items<'a>(
+    text: &'a str,
+    when: DateTime<Local>,
+    rules: &CaptureRules,
+) -> Vec<CaptureTask<'a>> {
     let mut items = Vec::new();
     let mut rest = text.trim();
-    let mut first = true;
+
     loop {
         let lower = rest.to_ascii_lowercase();
         let split = [" and ", ". ", "; ", ", then ", " then "]
@@ -411,35 +421,14 @@ fn capture_items(text: &str, when: DateTime<Local>) -> Vec<CaptureTask<'_>> {
                     .match_indices(separator)
                     .map(move |(i, _)| (i, i + separator.len()))
             })
-            .filter(|&(_, end)| from_capture(&rest[end..], when).is_some())
+            .filter(|&(_, end)| from_capture(&rest[end..], when, rules).is_some())
             .min_by_key(|&(start, _)| start);
         let clause = split.map_or(rest, |(start, _)| &rest[..start]);
-        if let Some(task) = from_capture(clause, when) {
+        if let Some(task) = from_capture(clause, when, rules) {
             items.push(task);
-        } else if first && split.is_some() {
-            let action = clause
-                .split_whitespace()
-                .next()
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            if [
-                "email", "call", "text", "send", "buy", "pick", "book", "pay", "check", "follow",
-                "submit", "finish", "visit", "water", "return",
-            ]
-            .contains(&action.as_str())
-            {
-                if let Some(title) = task_title(clause) {
-                    items.push(CaptureTask {
-                        title,
-                        due: None,
-                        reminder_requested: false,
-                    });
-                }
-            }
         }
         let Some((_, end)) = split else { break };
         rest = &rest[end..];
-        first = false;
     }
     items
 }
@@ -498,74 +487,139 @@ fn move_time(
     })
 }
 
-/// Only recognize explicit commands at the beginning of a capture.
-pub fn from_capture(text: &str, when: DateTime<Local>) -> Option<CaptureTask<'_>> {
-    let text = text.trim();
-    let lower = text.to_ascii_lowercase();
-    for prefix in [
-        "remind me",
-        "i need a reminder",
-        "this is a task",
-        "add a task to",
-        "new task",
-        "task",
-    ] {
-        let Some(rest) = lower.strip_prefix(prefix) else {
-            continue;
-        };
-        if !rest.starts_with(|c: char| c.is_whitespace() || ":,.-".contains(c)) {
-            continue;
-        }
-        let start = text[prefix.len()..]
-            .trim_start_matches(|c: char| c.is_whitespace() || ":,.-".contains(c));
-        let lower = start.to_ascii_lowercase();
-        let reminder = matches!(prefix, "remind me" | "i need a reminder");
-        let capture = |title, due| CaptureTask {
-            title,
-            due,
-            reminder_requested: reminder,
-        };
-        if reminder {
-            let leading = [" to ", " that ", ", "].into_iter().find_map(|separator| {
-                let (schedule, _) = lower.split_once(separator)?;
-                let due = parse_schedule(schedule, when)?;
-                let title = task_title(&start[schedule.len() + separator.len()..])?;
-                Some(capture(title, Some(due)))
-            });
-            if leading.is_some() {
-                return leading;
-            }
-        }
-        let start = match lower.as_str() {
-            s if s.starts_with("to ") && prefix != "add a task to" => &start[3..],
-            s if s.starts_with("about ") && reminder => &start[6..],
-            _ => start,
-        };
-        let lower = start.to_ascii_lowercase();
-        let schedule = [
-            " in ",
-            " today at ",
-            " tomorrow at ",
-            " on ",
-            " at ",
-            " monday at ",
-            " tuesday at ",
-            " wednesday at ",
-            " thursday at ",
-            " friday at ",
-            " saturday at ",
-            " sunday at ",
-        ]
-        .into_iter()
-        .filter_map(|marker| lower.rfind(marker))
-        .filter_map(|i| parse_schedule(lower[i..].trim(), when).map(|due| (i, due)))
-        .min_by_key(|&(i, _)| i);
-        return match schedule {
-            Some((i, due)) => task_title(&start[..i]).map(|title| capture(title, Some(due))),
-            None => task_title(start).map(|title| capture(title, None)),
-        };
+#[tauri::command]
+pub fn preview_capture(text: String, mut rules: CaptureRules) -> Result<Vec<String>, String> {
+    rules.normalize()?;
+    if text.len() > 2000 {
+        return Err("Try a shorter example.".into());
     }
-    None
+    if parse_move(&text).is_some() {
+        return Ok(vec!["Review a reschedule".into()]);
+    }
+    Ok(capture_items(&text, Local::now(), &rules)
+        .into_iter()
+        .map(|item| match item.due {
+            Some(due) => format!(
+                "Reminder · {} · {}",
+                item.title,
+                due.format("%b %-d, %-I:%M %p")
+            ),
+            None if item.reminder_requested => format!("Review · {} · needs a time", item.title),
+            None => format!("Task · {}", item.title),
+        })
+        .collect())
+}
+
+fn strip_phrase<'a>(text: &'a str, phrase: &str) -> Option<&'a str> {
+    let boundary = |c: char| c.is_whitespace() || ":,.-".contains(c);
+    if phrase.is_empty() {
+        return None;
+    }
+    let end = text
+        .char_indices()
+        .nth(phrase.chars().count())
+        .map_or(text.len(), |(i, _)| i);
+    let (head, rest) = text.split_at(end);
+    (rest.starts_with(boundary) && head.to_lowercase() == phrase.to_lowercase())
+        .then(|| rest.trim_start_matches(boundary))
+}
+
+fn from_capture<'a>(
+    text: &'a str,
+    when: DateTime<Local>,
+    rules: &CaptureRules,
+) -> Option<CaptureTask<'a>> {
+    let text = text.trim();
+    // Prefer the longest configured phrase when one is a prefix of another.
+    let explicit = rules
+        .tasks
+        .iter()
+        .map(|p| (p, false))
+        .chain(rules.reminders.iter().map(|p| (p, true)))
+        .filter_map(|(p, reminder)| strip_phrase(text, p).map(|body| (body, reminder)))
+        .min_by_key(|(body, _)| body.len());
+    let (start, reminder) = if let Some(found) = explicit {
+        found
+    } else {
+        if rules.mode != CaptureMode::Auto || text.ends_with('?') {
+            return None;
+        }
+        let body = [
+            "i need to",
+            "i have to",
+            "don't forget to",
+            "don’t forget to",
+            "remember to",
+        ]
+        .iter()
+        .find_map(|p| strip_phrase(text, p));
+        let action = text.split_whitespace().next()?.to_ascii_lowercase();
+        let direct = [
+            "email", "call", "text", "send", "buy", "pick", "book", "pay", "check", "follow",
+            "submit", "finish", "visit", "water", "return", "schedule", "order",
+        ]
+        .contains(&action.as_str())
+            && text.split_whitespace().nth(1).is_some();
+        let second = text
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if body.is_none()
+            && matches!(
+                second.as_str(),
+                "is" | "was" | "has" | "are" | "were" | "seems"
+            )
+        {
+            return None;
+        }
+        (body.or_else(|| direct.then_some(text))?, false)
+    };
+    let lower = start.to_ascii_lowercase();
+    let capture = |title, due| CaptureTask {
+        title,
+        due,
+        reminder_requested: reminder,
+    };
+    if reminder {
+        let leading = [" to ", " that ", ", "].into_iter().find_map(|separator| {
+            let (schedule, _) = lower.split_once(separator)?;
+            let due = parse_schedule(schedule, when)?;
+            let title = task_title(&start[schedule.len() + separator.len()..])?;
+            Some(capture(title, Some(due)))
+        });
+        if leading.is_some() {
+            return leading;
+        }
+    }
+    let start = match lower.as_str() {
+        s if s.starts_with("to ") => &start[3..],
+        s if s.starts_with("about ") && reminder => &start[6..],
+        _ => start,
+    };
+    let lower = start.to_ascii_lowercase();
+    let schedule = [
+        " in ",
+        " today at ",
+        " tomorrow at ",
+        " on ",
+        " at ",
+        " monday at ",
+        " tuesday at ",
+        " wednesday at ",
+        " thursday at ",
+        " friday at ",
+        " saturday at ",
+        " sunday at ",
+    ]
+    .into_iter()
+    .filter_map(|marker| lower.rfind(marker))
+    .filter_map(|i| parse_schedule(lower[i..].trim(), when).map(|due| (i, due)))
+    .min_by_key(|&(i, _)| i);
+    match schedule {
+        Some((i, due)) => task_title(&start[..i]).map(|title| capture(title, Some(due))),
+        None => task_title(start).map(|title| capture(title, None)),
+    }
 }
 
 fn task_title(text: &str) -> Option<&str> {
@@ -715,9 +769,71 @@ mod tests {
     use super::*;
 
     #[test]
+    fn custom_phrases_are_strict_and_keep_scheduling() {
+        let now = local_datetime("2026-12-13T10:00").unwrap();
+        let mut rules = CaptureRules {
+            mode: CaptureMode::Keyword,
+            tasks: vec!["Log".into(), "À faire".into()],
+            reminders: vec!["Log alarm".into()],
+        };
+        rules.normalize().unwrap();
+        let items = capture_items(
+            "À FAIRE, Buy milk and log alarm at 4 PM to call Jo.",
+            now,
+            &rules,
+        );
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].title, "Buy milk");
+        assert!(items[1].reminder_requested);
+        assert_eq!(items[1].title, "call Jo");
+        assert_eq!(items[1].due, local_datetime("2026-12-13T16:00"));
+        for text in [
+            "Task: buy milk",
+            "Buy milk",
+            "Remind me to call",
+            "Login now",
+            "Log.",
+        ] {
+            assert!(capture_items(text, now, &rules).is_empty());
+        }
+        assert_eq!(
+            preview_capture("Log alarm to pack".into(), rules.clone()).unwrap(),
+            ["Review · pack · needs a time"]
+        );
+        rules.reminders.push("  log ".into());
+        assert!(rules.normalize().is_err());
+    }
+
+    #[test]
+    fn auto_is_opt_in_and_works_with_legacy_config() {
+        let cfg: crate::config::Config = serde_json::from_str("{}").unwrap();
+        let mut rules = cfg.capture_rules;
+        let now = local_datetime("2026-12-13T10:00").unwrap();
+        assert!(capture_items("I need to call Jo", now, &rules).is_empty());
+        rules.mode = CaptureMode::Auto;
+        let items = capture_items("I need to call Jo at 3 PM and buy milk.", now, &rules);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].title, "call Jo");
+        assert_eq!(items[0].due, local_datetime("2026-12-13T15:00"));
+        assert_eq!(items[1].title, "buy milk");
+        for text in [
+            "I bought milk today.",
+            "Call Jo?",
+            "Water is lovely.",
+            "The task felt difficult.",
+        ] {
+            assert!(capture_items(text, now, &rules).is_empty(), "{text}");
+        }
+        let saved = serde_json::to_string(&rules).unwrap();
+        assert_eq!(rules, serde_json::from_str(&saved).unwrap());
+    }
+
+    #[test]
     fn explicit_intent_and_reminder_times() {
         let now = local_datetime("2026-12-13T18:43").unwrap();
-        let parse = |text| from_capture(text, now).map(|task| (task.title, task.due));
+        let parse = |text| {
+            from_capture(text, now, &CaptureRules::default()).map(|task| (task.title, task.due))
+        };
         assert!(parse("Some way to have these notes create a task.").is_none());
         assert!(parse("Taskmaster is on tonight.").is_none());
         assert_eq!(
@@ -752,7 +868,7 @@ mod tests {
     #[test]
     fn handles_whisper_clock_format_and_leading_times() {
         let now = local_datetime("2026-12-13T20:04").unwrap();
-        let parse = |text| from_capture(text, now).unwrap();
+        let parse = |text| from_capture(text, now, &CaptureRules::default()).unwrap();
         let task = parse("Remind me at 8.05 that this is a test.");
         assert_eq!(task.title, "this is a test");
         assert_eq!(task.due, local_datetime("2026-12-13T20:05"));
@@ -824,6 +940,10 @@ mod tests {
                         transcript: text.into(),
                     },
                     now,
+                    &CaptureRules {
+                        mode: CaptureMode::Auto,
+                        ..Default::default()
+                    },
                 )
                 .unwrap()
         };
