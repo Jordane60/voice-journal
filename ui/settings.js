@@ -95,7 +95,13 @@ function settingsMessage(text, failed = false) {
 
 function updateSettingsButtons() {
   const controls = readControls();
-  const changed = settingsState && settingFields.some((key) => JSON.stringify(controls[key]) !== JSON.stringify(settingsState.saved[key]));
+  const changed = settingsState && settingFields.some(key => {
+    const saved = settingsState.saved[key];
+    if (key !== "capture_rules") return controls[key] !== saved;
+    const rules = controls.capture_rules;
+    return rules.mode !== saved.mode || rules.tasks.join(",") !== saved.tasks.join(",")
+      || rules.reminders.join(",") !== saved.reminders.join(",");
+  });
   $("save-settings").disabled = !changed;
   $("restart-settings").disabled = Boolean(changed);
 }

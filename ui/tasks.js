@@ -110,6 +110,24 @@ async function changeTask(button, command, args) {
   }
 }
 
+function taskIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "icons.svg#" + name);
+  svg.setAttribute("class", "glyph");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+
+function taskAction(label, icon, click) {
+  const button = makeButton("", click, "text-button task-action");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(taskIcon(icon));
+  return button;
+}
+
 function taskRow(task, fromToday = false) {
   const row = document.createElement("li");
   row.className = task.completed ? "task-row completed" : "task-row";
@@ -133,15 +151,18 @@ function taskRow(task, fromToday = false) {
     const overdue = !task.completed && due.valueOf() <= Date.now();
     const time = document.createElement("time");
     time.dateTime = task.due;
-    time.textContent = `${overdue ? "Overdue · " : ""}${due.toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-    })}`;
+    const sameDay = due.toDateString() === new Date().toDateString();
+    time.textContent = due.toLocaleString(undefined, {
+      ...(sameDay ? {} : {month: "short", day: "numeric"}), hour: "numeric", minute: "2-digit"
+    });
+    time.prepend(taskIcon("clock"));
     if (overdue) time.className = "overdue";
     meta.append(time);
   }
   if (task.repeat) {
     const repeat = document.createElement("span");
     repeat.textContent = task.repeat === "daily" ? "Repeats daily" : "Repeats weekly";
+    repeat.prepend(taskIcon("repeat"));
     meta.append(repeat);
   }
   if (task.source || task.entry) {
@@ -152,24 +173,26 @@ function taskRow(task, fromToday = false) {
 
   const actions = document.createElement("div");
   actions.className = "task-actions";
-  const remove = makeButton("Delete", () => {
+  const remove = taskAction("Delete", "trash", () => {
     if (remove.dataset.confirm) {
       changeTask(remove, "remove_task", { id: task.id });
       return;
     }
     remove.dataset.confirm = "true";
-    remove.textContent = "Confirm delete";
+    remove.textContent = "Delete?";
+    remove.setAttribute("aria-label", "Confirm delete");
     setTimeout(() => {
-      remove.textContent = "Delete";
+      remove.replaceChildren(taskIcon("trash"));
+      remove.setAttribute("aria-label", "Delete");
       delete remove.dataset.confirm;
     }, 3000);
-  }, "text-button");
+  });
   if (fromToday && task.due && Date.parse(task.due) <= Date.now()) {
     const snooze = makeButton("Snooze", () => changeTask(snooze, "snooze_task", { id: task.id }), "text-button");
     snooze.title = "Snooze for 10 minutes";
     actions.append(snooze);
   }
-  actions.append(makeButton("Edit", () => editTask(task), "text-button"));
+  actions.append(taskAction("Edit", "edit", () => editTask(task)));
   if (!fromToday) actions.append(remove);
   row.append(check, content, actions);
   return row;
@@ -185,7 +208,25 @@ function renderTasks() {
   $("open-filter").setAttribute("aria-pressed", String(!showCompleted));
 
   const visible = tasks.filter((task) => task.completed === showCompleted).sort(byDue);
-  taskList.replaceChildren(...visible.map((task) => taskRow(task)));
+  const now = new Date();
+  const rows = [];
+  let previous;
+  for (const task of visible) {
+    const group = !task.due ? "No reminder" : dueTime(task) <= now ? "Overdue"
+      : new Date(task.due).toDateString() === now.toDateString() ? "Today" : "Upcoming";
+    if (!showCompleted && group !== previous) {
+      const label = document.createElement("li");
+      label.className = "task-section";
+      const heading = document.createElement("h2");
+      heading.textContent = group;
+      if (group === "Overdue") heading.className = "overdue";
+      label.append(heading);
+      rows.push(label);
+      previous = group;
+    }
+    rows.push(taskRow(task));
+  }
+  taskList.replaceChildren(...rows);
   $("task-empty").hidden = visible.length > 0;
   $("task-empty-title").textContent = showCompleted ? "No completed tasks" : "No open tasks";
   $("task-examples").hidden = showCompleted;
@@ -406,5 +447,9 @@ async function checkTasksRequest() {
   await refreshTasks();
   await refreshRecent();
   // Clock-based sections need to roll over even if no data changed.
-  setInterval(() => { if (activeView === "today") renderToday(); }, 30_000);
+  setInterval(() => {
+    const previous = todayKey;
+    renderToday();
+    if (previous !== todayKey) renderTasks();
+  }, 30_000);
 })();
