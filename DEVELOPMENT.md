@@ -60,3 +60,35 @@ caches. The Vulkan SDK cache key includes the installer digest. When upgrading
 the SDK, update both the version and the matching Windows x64 installer SHA-256
 from LunarG's SDK file manifest in the workflow. A mismatch stops installation.
 For rollback, use a previous verified artifact or revert the change through a PR.
+
+## Protecting main
+
+The local [pre-push hook](docs/github/pre-push) rejects updates to
+`refs/heads/main`, including deletions and force pushes. It applies to one clone.
+It cannot enforce checks on GitHub, in another clone or via the API.
+
+To install it from the repository root in PowerShell, first check for a custom
+hooks directory or existing hook. Keep any existing hook and integrate the
+check manually in that case.
+
+```powershell
+$hook = git rev-parse --git-path hooks/pre-push
+if (!(git config --get core.hooksPath) -and !(Test-Path -LiteralPath $hook)) {
+    Copy-Item -LiteralPath docs/github/pre-push -Destination $hook
+}
+```
+
+The [GitHub protection configuration](docs/github/main-protection.json) is a
+proposed policy, not evidence that protection is active. It requires a pull
+request, an up-to-date branch, **Required checks** and resolved conversations.
+It covers administrators and blocks deletion and force pushes. Zero required
+approvals allows a solo maintainer to merge after checking the diff and CI.
+
+On a plan that supports private repository branch protection, inspect existing
+rules first. The PUT command replaces the current branch protection configuration.
+
+```powershell
+gh api 'repos/{owner}/{repo}/branches/main/protection'
+gh api --method PUT 'repos/{owner}/{repo}/branches/main/protection' --input docs/github/main-protection.json
+gh api 'repos/{owner}/{repo}/branches/main' --jq '.protected'
+```
