@@ -63,7 +63,8 @@ async function openSource(entry, date = entry?.date) {
     return;
   }
   const indexed = Number.isInteger(entry.index) && doc.entries[entry.index]?.heading === entry.heading ? entry.index : -1;
-  const i = entry.transcript === undefined ? indexed
+  const exactIndex = indexed >= 0 && doc.entries[indexed].body.trim() === entry.transcript?.trim();
+  const i = entry.transcript === undefined || exactIndex ? indexed
     : doc.entries.findIndex((item) => item.heading === entry.heading && item.body.trim() === entry.transcript.trim());
   const fallback = doc.entries.findIndex((item) => item.heading === entry.heading);
   const card = els.entries.querySelectorAll(".entry")[i >= 0 ? i : fallback];
@@ -253,6 +254,7 @@ const dueTime = task => Math.min(task.due ? Date.parse(task.due) : Infinity,
 const byDue = (a, b) => dueTime(a) - dueTime(b) || b.id - a.id;
 
 let todayKey = "";
+let expandOverdue = false;
 
 function renderToday(force = false) {
   const now = new Date();
@@ -266,27 +268,37 @@ function renderToday(force = false) {
   if (!force && todayKey === key) return;
   todayKey = key;
   $("today-date").textContent = dayTitle(day);
-  $("overdue-list").replaceChildren(...overdue.map((task) => taskRow(task, true)));
+  $("upcoming-panel").hidden = !todayTasks.length;
+  $("overdue-panel").hidden = !overdue.length;
+  $("schedule-empty").hidden = !!(todayTasks.length || planned.length || overdue.length);
+  const more = $("expand-overdue");
+  const limit = 2;
+  if (overdue.length <= limit) expandOverdue = false;
+  more.hidden = overdue.length <= limit;
+  more.setAttribute("aria-expanded", String(expandOverdue));
+  more.textContent = expandOverdue ? "Show fewer" : "Show all " + overdue.length + " overdue";
+  const visible = expandOverdue ? overdue : overdue.slice(0, limit);
+  $("overdue-list").replaceChildren(...visible.map(task => taskRow(task, true)));
   $("today-list").replaceChildren(...todayTasks.map((task) => taskRow(task, true)));
   $("planned-panel").hidden = !planned.length;
   $("planned-list").replaceChildren(...planned.map(task => taskRow(task, true)));
-  $("move-open").hidden = !overdue.length;
-  $("overdue-empty").hidden = overdue.length > 0;
-  $("today-empty").hidden = todayTasks.length > 0;
-  $("overdue-count").hidden = overdue.length === 0;
   $("overdue-count").textContent = overdue.length;
-  $("upcoming-count").hidden = todayTasks.length === 0;
   $("upcoming-count").textContent = todayTasks.length;
 }
+
+$("expand-overdue").onclick = () => {
+  expandOverdue = !expandOverdue;
+  renderToday(true);
+};
 
 async function refreshRecent() {
   const request = ++recentRequest;
   try {
     const recent = await invoke("recent_days");
     if (request !== recentRequest) return;
-    recentEntries = recent.flatMap((day) => parse(day.text).entries.reverse().map((entry) => ({
-      date: day.date, heading: entry.heading, transcript: entry.body
-    }))).filter((entry) => entry.transcript).slice(0, 6);
+    recentEntries = recent.flatMap(day => parse(day.text).entries.map((entry, index) => ({
+      date: day.date, heading: entry.heading, transcript: entry.body, index
+    })).reverse()).filter(entry => entry.transcript).slice(0, 6);
     renderRecent();
   } catch (error) {
     if (request === recentRequest && activeView === "today") taskError(String(error));
@@ -294,7 +306,11 @@ async function refreshRecent() {
 }
 
 function renderRecent() {
-  $("recent-list").replaceChildren(...recentEntries.map((entry) => {
+  const day = today();
+  const yesterday = new Date(day + "T12:00");
+  yesterday.setDate(yesterday.getDate() - 1);
+  const previousDay = dateTimeInput(yesterday).slice(0, 10);
+  $("recent-list").replaceChildren(...recentEntries.flatMap((entry, i) => {
     const row = document.createElement("li");
     row.className = "recent-row";
     const button = makeButton(entry.transcript, () => openSource(entry), "recent-capture");
@@ -309,7 +325,8 @@ function renderRecent() {
     if (linked.some((task) => task.needs_review) || pendingChange) statuses.push("Needs review");
     const [time, ...details] = entry.heading.split(" · ");
     const stamp = document.createElement("time");
-    stamp.textContent = entry.date === today() ? time : dayTitle(entry.date) + " · " + time;
+    stamp.textContent = time;
+    button.setAttribute("aria-label", dayTitle(entry.date) + ", " + time + ". " + entry.transcript);
     meta.append(stamp);
     if (details.length) meta.append(" · " + details.join(" · "));
     for (const status of statuses) {
@@ -319,7 +336,11 @@ function renderRecent() {
       meta.append(chip);
     }
     row.append(meta, button);
-    return row;
+    if (entry.date === day || entry.date === recentEntries[i - 1]?.date) return [row];
+    const divider = document.createElement("li");
+    divider.className = "recent-day";
+    divider.textContent = entry.date === previousDay ? "Yesterday" : dayTitle(entry.date);
+    return [divider, row];
   }));
   $("recent-empty").hidden = recentEntries.length > 0;
 }
@@ -445,6 +466,10 @@ taskForm.onsubmit = async (event) => {
 };
 
 $("see-journal").onclick = () => setView("journal");
+$("see-tasks").onclick = () => {
+  showCompleted = false;
+  setView("tasks");
+};
 $("journal-nav").onclick = () => setView("journal");
 $("tasks-nav").onclick = () => setView("tasks");
 $("today-nav").onclick = () => setView("today");
@@ -485,7 +510,7 @@ async function checkTasksRequest() {
   setInterval(() => {
     const previous = todayKey;
     renderToday();
-    if (previous !== todayKey) renderTasks();
+    if (previous !== todayKey) { renderTasks(); renderRecent(); }
   }, 30_000);
 })();
 
