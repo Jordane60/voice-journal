@@ -13,3 +13,5 @@ models/
 *.bin
 .voice-journal-tasks.json
 .voice-journal-tasks.tmp
+node_modules/
+/dist/
