@@ -34,7 +34,7 @@ await page.addInitScript(() => {
     "## 10:02 AM · typed",
     "I found a quiet place under the willow to sketch the boats. Next time I’ll bring the little watercolor set.",
   ].join("\n");
-  const status = { recording: false, toggle_hotkey: "Ctrl+Alt+J", hold_hotkey: "Ctrl+Alt+K" };
+  const status = { recording: false, toggle_hotkey: "Ctrl+Alt+J", hold_hotkey: "Ctrl+Alt+K", quick_hotkey: "Ctrl+Alt+N", journal_hotkey: "Ctrl+Alt+O" };
   const tasks = [
     { id: 1, completed: false, title: "Return library books", due: date + "T09:00:00-05:00" },
     { id: 2, completed: false, title: "Walk the dog", due: date + "T17:30:00-05:00", repeat: "daily" },
@@ -54,6 +54,7 @@ await page.addInitScript(() => {
       saved: { ...status, microphone: null, journal_folder: "D:/Example",
         capture_rules: { mode: "keyword", tasks: ["Task"], reminders: ["Remind me"] } },
       active_folder: "D:/Example", active_toggle: status.toggle_hotkey, active_hold: status.hold_hotkey,
+      active_quick: status.quick_hotkey, active_journal: status.journal_hotkey,
     },
     search_workspace: { hits: [
       { kind: "journal", date, excerpt: "Walk by the river" }, { kind: "task", ...tasks[1] },
@@ -78,10 +79,15 @@ await page.addInitScript(() => {
   }
   window.events = {};
   window.__TAURI__ = {
-    window: { getCurrentWindow: () => ({ onResized: async () => {}, isMaximized: async () => false }) },
+    window: { getCurrentWindow: () => ({ hide: async () => window.calls.push({ name: "hide" }), onResized: async () => {}, isMaximized: async () => false }) },
     event: { listen: async (key, handler) => { window.events[key] = handler; } },
     core: { invoke: async (name, args) => {
       window.calls.push({ name, args });
+      if (name === "save_quick_capture") {
+        if (window.writeError) throw new Error("Cannot write to the journal folder.");
+        return;
+      }
+      if (name === "take_workspace_view" && window.destination) return window.destination;
       if (name === "plan_task") {
         tasks.find(t => t.id === args.id).planned = args.add ? date : null;
         return;
@@ -132,6 +138,15 @@ try {
       if (view === "tasks") assert.equal(await page.locator("#task-list .task-row").count(), 3);
       if (view === "settings") {
         assert.equal(await page.inputValue("#settings-folder"), "D:/Example");
+        assert.equal(await page.inputValue("#settings-quick"), "Ctrl+Alt+N");
+        assert.equal(await page.inputValue("#settings-journal"), "Ctrl+Alt+O");
+        const panel = page.locator("[aria-labelledby=shortcut-title]");
+        await panel.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        const bounds = await panel.boundingBox();
+        const region = await page.locator("#settings-view .scroll-content").boundingBox();
+        assert.ok(bounds.y >= region.y && bounds.y + bounds.height <= region.y + region.height);
+        await snapshot("shortcuts-" + width);
+        await page.locator("#settings-view .scroll-content").evaluate(el => el.scrollTop = 0);
         assert.equal(await page.locator("#save-settings").evaluate(el => el.form?.id), "settings-form");
         const scroll = await page.locator("#settings-view .scroll-content").boundingBox();
         const footer = await page.locator(".settings-footer").boundingBox();
@@ -146,7 +161,11 @@ try {
     await page.keyboard.press("ArrowDown");
     assert.equal(await page.getAttribute("#workspace-hit-1", "aria-selected"), "true");
     await snapshot("search-" + width);
-    await page.click("#close-search");
+    await page.evaluate(() => {
+      window.destination = { kind: "view", value: "journal" };
+      return window.events["workspace-view"]();
+    });
+    await page.waitForSelector("#journal-view:visible");
     await page.waitForSelector("#workspace-search", { state: "hidden" });
 
     await page.goto("https://journal.test/index.html?planning");
@@ -214,6 +233,30 @@ try {
   await snapshot("today-wide-short");
   const scene = await page.locator(".horizon").boundingBox();
   assert.ok(scene.width <= scene.height * 4.4, "Short window crops the sky");
+
+  await open("quick", 496, 218);
+  await page.waitForSelector("#note:focus");
+  assert.ok(await page.isDisabled("#save"));
+  await page.keyboard.type("Meet Sam at the footbridge.");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Bring the sketchbook.");
+  const draft = "Meet Sam at the footbridge.\nBring the sketchbook.";
+  await snapshot("quick-capture");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => window.calls.at(-1).name), "hide");
+  await page.evaluate(() => {
+    window.writeError = true;
+    window.events["quick-focus"]();
+  });
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#message.error");
+  assert.equal(await page.inputValue("#note"), draft);
+  await page.evaluate(() => { window.writeError = false; });
+  await page.click("#save");
+  assert.equal(await page.inputValue("#note"), "");
+  assert.deepEqual(await page.evaluate(() => window.calls.slice(-2)), [
+    { name: "save_quick_capture", args: { text: draft } }, { name: "hide" },
+  ]);
 
   await open("reminder", 364, 204);
   await page.waitForSelector("#complete-reminder:enabled");

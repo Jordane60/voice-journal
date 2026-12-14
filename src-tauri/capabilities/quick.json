@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick",
+  "description": "Move and dismiss the floating quick capture window",
+  "windows": ["quick"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-hide"]
+}

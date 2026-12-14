@@ -58,8 +58,14 @@ this PC while Voice Journal is running.
 | --- | --- |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> | Hold to talk |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>J</kbd> | Start or stop a longer dictation |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> | Type a note in quick capture |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> | Open the Journal view |
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> | Search entries and tasks in the app |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | Search journal history |
+
+In quick capture, press **Enter** to save to today’s journal, **Shift + Enter**
+for a new line, or **Esc** to hide the draft until you reopen it or quit.
+Customize the global shortcuts in **Settings → Global shortcuts**.
 
 ## Your files
 

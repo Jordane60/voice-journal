@@ -15,6 +15,8 @@ pub struct Settings {
     active_microphone: Option<String>,
     active_toggle: String,
     active_hold: String,
+    active_quick: String,
+    active_journal: String,
     model: String,
     restart_needed: bool,
 }
@@ -25,7 +27,9 @@ pub fn settings_state(app: AppHandle) -> Result<Settings, String> {
     let saved = st.cfg.saved_controls()?;
     let restart_needed = saved.journal_folder != st.cfg.journal_folder
         || saved.toggle_hotkey != st.cfg.toggle_hotkey
-        || saved.hold_hotkey != st.cfg.hold_hotkey;
+        || saved.hold_hotkey != st.cfg.hold_hotkey
+        || saved.quick_hotkey != st.cfg.quick_hotkey
+        || saved.journal_hotkey != st.cfg.journal_hotkey;
     let active_microphone = st.microphone.lock().unwrap().clone();
     let active_shortcut = |shortcut: Option<Shortcut>, text: &str| {
         shortcut
@@ -39,28 +43,57 @@ pub fn settings_state(app: AppHandle) -> Result<Settings, String> {
         active_microphone,
         active_toggle: active_shortcut(st.toggle_sc, &st.cfg.toggle_hotkey),
         active_hold: active_shortcut(st.hold_sc, &st.cfg.hold_hotkey),
+        active_quick: active_shortcut(st.quick_sc, &st.cfg.quick_hotkey),
+        active_journal: active_shortcut(st.journal_sc, &st.cfg.journal_hotkey),
         model: st.cfg.model.clone(),
         restart_needed,
     })
 }
 
+fn validate_shortcuts(controls: &mut config::Controls) -> Result<(), String> {
+    let mut seen = Vec::new();
+    for (value, label) in [
+        (&mut controls.toggle_hotkey, "dictation"),
+        (&mut controls.hold_hotkey, "hold to talk"),
+        (&mut controls.quick_hotkey, "quick capture"),
+        (&mut controls.journal_hotkey, "open journal"),
+    ] {
+        *value = value.trim().to_owned();
+        let key = Shortcut::from_str(value)
+            .map_err(|_| format!("Enter a valid shortcut for {label}."))?;
+        if key.mods.is_empty() && !value.to_ascii_uppercase().strip_prefix('F')
+            .and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=24).contains(&n)) {
+            return Err("Include a modifier such as Ctrl or Alt in each shortcut.".into());
+        }
+        if ["Ctrl+K", "Ctrl+F", "Ctrl+S"].iter().any(|s| Shortcut::from_str(s).ok() == Some(key)) {
+            return Err("Ctrl+K, Ctrl+F, and Ctrl+S are reserved for search and saving.".into());
+        }
+        if seen.contains(&key) {
+            return Err("Choose a different shortcut for each action.".into());
+        }
+        seen.push(key);
+    }
+    Ok(())
+}
+
+#[test]
+fn shortcuts_upgrade_and_reject_duplicates() {
+    let cfg: config::Config = serde_json::from_str(r#"{"hold_hotkey":"ctrl+alt+h"}"#).unwrap();
+    let mut controls = cfg.controls();
+    assert_eq!(controls.hold_hotkey, "ctrl+alt+h");
+    assert_eq!(controls.quick_hotkey, "ctrl+alt+n");
+    assert_eq!(controls.journal_hotkey, "ctrl+alt+o");
+    validate_shortcuts(&mut controls).unwrap();
+    for bad in ["Ctrl+Alt+N", "Ctrl+Alt+H", "Ctrl+F", "Q", ""] {
+        controls.journal_hotkey = bad.into();
+        assert!(validate_shortcuts(&mut controls).is_err());
+    }
+}
+
 #[tauri::command]
 pub fn save_settings(app: AppHandle, mut controls: config::Controls) -> Result<Settings, String> {
     controls.capture_rules.normalize()?;
-    controls.toggle_hotkey = controls.toggle_hotkey.trim().to_owned();
-    controls.hold_hotkey = controls.hold_hotkey.trim().to_owned();
-    let toggle = Shortcut::from_str(&controls.toggle_hotkey)
-        .map_err(|_| "Enter a valid dictation shortcut, such as Ctrl+Alt+J.")?;
-    let hold = Shortcut::from_str(&controls.hold_hotkey)
-        .map_err(|_| "Enter a valid quick-note shortcut, such as Ctrl+Alt+K.")?;
-    if toggle == hold {
-        return Err("Choose a different shortcut for each recording mode.".into());
-    }
-    if let (Ok(search), Ok(find)) = (Shortcut::from_str("Ctrl+K"), Shortcut::from_str("Ctrl+F")) {
-        if [search, find].contains(&toggle) || [search, find].contains(&hold) {
-            return Err("Ctrl+K and Ctrl+F are used for search. Add another modifier.".into());
-        }
-    }
+    validate_shortcuts(&mut controls)?;
     controls.microphone = controls.microphone.filter(|value| !value.is_empty());
     controls
         .save()

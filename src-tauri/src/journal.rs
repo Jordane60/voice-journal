@@ -81,6 +81,24 @@ impl Journal {
         Ok(path)
     }
 
+    pub fn append_typed(&self, when: &DateTime<Local>, text: &str) -> Result<(), String> {
+        let text = normalize_newlines(text);
+        let text = text.trim();
+        if text.is_empty() || text.lines().any(|line| line.starts_with("## ")) {
+            return Err("Enter one note without Markdown entry headings.".into());
+        }
+        let date = when.date_naive().to_string();
+        let base = self.read_day(&date)?.text;
+        let mut edited = if base.is_empty() {
+            format!("# {}", fmt_day_title(when.date_naive()))
+        } else {
+            base.trim_end_matches('\n').to_string()
+        };
+        edited.push_str(&format!("\n\n## {} · typed\n\n{text}\n\n", fmt_clock(when)));
+        self.save_day(&date, &edited, &base, 0)?;
+        Ok(())
+    }
+
     pub(crate) fn days(&self) -> Vec<NaiveDate> {
         let mut days: Vec<NaiveDate> = fs::read_dir(&self.dir)
             .into_iter()
@@ -261,6 +279,21 @@ mod tests {
             "# Saturday, December 12, 2026\n\n## 12:22 AM · quick note · 8s\n\nFirst thought.\n\n\
              ## 9:40 PM · dictation · 12:34\n\nLong one.\n\n"
         );
+    }
+
+    #[test]
+    fn quick_capture_is_one_entry_and_survives_pending_edits() {
+        let j = tmp_journal();
+        let t = Local.with_ymd_and_hms(2026, 12, 13, 9, 0, 0).unwrap();
+        assert!(j.append_typed(&t, "  ").is_err());
+        assert!(j.append_typed(&t, "Note\n## extra").is_err());
+        j.append_typed(&t, "First").unwrap();
+        let base = j.read_day("2026-12-13").unwrap().text;
+        j.append_typed(&t, "  One\r\nTwo ").unwrap();
+        let saved = j.save_day("2026-12-13", &base.replace("First", "Edited"), &base, 0).unwrap();
+        assert_eq!(count_entries(&saved.text), 2);
+        assert!(saved.text.contains("Edited"));
+        assert!(saved.text.ends_with("## 9:00 AM · typed\n\nOne\nTwo\n\n"));
     }
 
     #[test]

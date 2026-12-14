@@ -639,6 +639,7 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .settings-row, .settings-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .settings-row > input, .settings-row > select { flex: 1 1 170px; min-width: 0; }
 .settings-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+[aria-labelledby="shortcut-title"] .settings-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-columns input { margin-top: 4px; font-weight: 400; }
 .settings-card > button { justify-self: start; }
 #mic-peak { width: min(100%, 250px); height: 10px; }
@@ -754,6 +755,10 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   #day-title { font-size: 26px; }
   .empty { padding: 14px; }
   .search-dialog { max-height: 94vh; }
+  [aria-labelledby="shortcut-title"] { padding: 10px 14px; gap: 6px; }
+  [aria-labelledby="shortcut-title"] .settings-active { padding-bottom: 4px; }
+  [aria-labelledby="shortcut-title"] .settings-columns { row-gap: 5px; }
+  [aria-labelledby="shortcut-title"] input { margin-top: 2px; padding-block: 5px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .workspace-window button {

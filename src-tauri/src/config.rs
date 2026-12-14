@@ -52,6 +52,8 @@ pub struct Controls {
     pub microphone: Option<String>,
     pub toggle_hotkey: String,
     pub hold_hotkey: String,
+    pub quick_hotkey: String,
+    pub journal_hotkey: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,6 +66,8 @@ pub struct Config {
     pub toggle_hotkey: String,
     /// Hold to talk, release to stop.
     pub hold_hotkey: String,
+    pub quick_hotkey: String,
+    pub journal_hotkey: String,
     /// Whisper model name; the file is ggml-<model>.bin from the whisper.cpp model list.
     pub model: String,
     /// "en", or empty for auto-detect.
@@ -86,6 +90,8 @@ impl Default for Config {
             journal_folder: dirs_home().join("Journal").to_string_lossy().into_owned(),
             toggle_hotkey: "ctrl+alt+j".into(),
             hold_hotkey: "ctrl+alt+k".into(),
+            quick_hotkey: "ctrl+alt+n".into(),
+            journal_hotkey: "ctrl+alt+o".into(),
             model: "large-v3-turbo".into(),
             language: "en".into(),
             model_folder: None,
@@ -131,6 +137,8 @@ impl Config {
             microphone: self.microphone.clone(),
             toggle_hotkey: self.toggle_hotkey.clone(),
             hold_hotkey: self.hold_hotkey.clone(),
+            quick_hotkey: self.quick_hotkey.clone(),
+            journal_hotkey: self.journal_hotkey.clone(),
         }
     }
 
