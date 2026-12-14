@@ -17,6 +17,10 @@ pub struct Task {
     pub title: String,
     pub source: Option<NaiveDate>,
     pub due: Option<DateTime<Local>>,
+    #[serde(default)]
+    pub planned: Option<NaiveDate>,
+    #[serde(default)]
+    pub deadline: Option<NaiveDate>,
     pub completed: bool,
     pub reminded: bool,
     #[serde(default)]
@@ -68,6 +72,13 @@ pub struct CaptureResult {
     pub scheduled: usize,
     pub due: Option<DateTime<Local>>,
     pub first_task: Option<u64>,
+}
+
+#[derive(Deserialize)]
+pub struct Move {
+    pub id: u64,
+    pub due: Option<DateTime<Local>>,
+    pub deadline: Option<NaiveDate>,
 }
 
 impl Task {
@@ -178,12 +189,70 @@ impl Tasks {
         self.changed.notify_one();
     }
 
+    pub fn plan(&self, id: u64, add: bool) -> Result<(), String> {
+        self.update(|data| {
+            let task = find(&mut data.items, id)?;
+            if task.completed {
+                return Err("Task already completed.".into());
+            }
+            task.planned = add.then(|| Local::now().date_naive());
+            Ok(())
+        })
+    }
+
+    pub fn reschedule(
+        &self,
+        items: Vec<Move>,
+        date: NaiveDate,
+        now: DateTime<Local>,
+    ) -> Result<(), String> {
+        if items.is_empty() || date < now.date_naive() {
+            return Err("Select tasks and a future date.".into());
+        }
+        self.update(|data| {
+            for item in items {
+                let task = find(&mut data.items, item.id)?;
+                if task.completed || task.due != item.due || task.deadline != item.deadline {
+                    return Err("A task changed. Reopen the preview.".into());
+                }
+                let expired = task.deadline.is_some_and(|d| d < now.date_naive());
+                if let Some(old) = task.due.filter(|d| *d <= now) {
+                    let due = Local
+                        .from_local_datetime(&date.and_time(old.time()))
+                        .single()
+                        .filter(|time| *time > now)
+                        .ok_or("Choose a later date with valid local times.")?;
+                    schedule(task, Some(due), task.repeat);
+                } else if !expired {
+                    return Err("Only overdue items can move.".into());
+                }
+                if expired {
+                    task.deadline = Some(date);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    #[cfg(test)]
     pub fn save(
         &self,
         id: Option<u64>,
         title: &str,
         due: Option<DateTime<Local>>,
         repeat: Option<Repeat>,
+    ) -> Result<(), String> {
+        self.save_details(id, title, due, repeat, None, None)
+    }
+
+    pub fn save_details(
+        &self,
+        id: Option<u64>,
+        title: &str,
+        due: Option<DateTime<Local>>,
+        repeat: Option<Repeat>,
+        deadline: Option<NaiveDate>,
+        planned: Option<bool>,
     ) -> Result<(), String> {
         let title = title.trim();
         if title.is_empty() {
@@ -196,12 +265,20 @@ impl Tasks {
             if let Some(id) = id {
                 let task = find(&mut data.items, id)?;
                 task.title = title.into();
+                task.deadline = deadline;
+                if let Some(add) = planned {
+                    task.planned = add.then(|| Local::now().date_naive());
+                }
                 if task.due != due || task.repeat != repeat {
                     schedule(task, due, repeat);
                 }
                 task.needs_review = false;
             } else {
                 let mut task = new_task(title, None);
+                task.deadline = deadline;
+                if let Some(add) = planned {
+                    task.planned = add.then(|| Local::now().date_naive());
+                }
                 schedule(&mut task, due, repeat);
                 data.add(task);
             }
@@ -215,6 +292,11 @@ impl Tasks {
             if completed && !task.next_created {
                 if let Some(next_due) = next_occurrence(task, now) {
                     let mut next = task.clone();
+                    next.planned = None;
+                    if let (Some(deadline), Some(anchor)) = (task.deadline, task.repeat_at) {
+                        next.deadline = deadline
+                            .checked_add_signed(next_due.date_naive() - anchor.date_naive());
+                    }
                     schedule(&mut next, Some(next_due), task.repeat);
                     next.completed = false;
                     next.next_created = false;
@@ -343,6 +425,8 @@ fn new_task(title: &str, entry: Option<Entry>) -> Task {
         id: 0,
         title: title.into(),
         source: entry.as_ref().map(|entry| entry.date),
+        planned: None,
+        deadline: None,
         completed: false,
         reminded: false,
         due: None,
@@ -767,6 +851,47 @@ fn parse_amount(number: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planning_and_batch_changes_are_independent_and_atomic() {
+        let dir = std::env::temp_dir().join(format!(
+            "vj-plan-{}",
+            Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let tasks = Tasks::new(&dir);
+        let due = local_datetime("2026-12-13T09:00").unwrap();
+        let now = due + TimeDelta::hours(1);
+        let tomorrow = now.date_naive().succ_opt().unwrap();
+        tasks
+            .save_details(None, "Plan", None, None, Some(tomorrow), Some(true))
+            .unwrap();
+        tasks
+            .save(None, "Repeat", Some(due), Some(Repeat::Daily))
+            .unwrap();
+        assert_eq!(
+            tasks.list().unwrap()[0].planned,
+            Some(Local::now().date_naive())
+        );
+        tasks.plan(1, false).unwrap();
+        let item = || Move {
+            id: 2,
+            due: Some(due),
+            deadline: None,
+        };
+        assert!(tasks
+            .reschedule(vec![item(), item()], tomorrow, now)
+            .is_err());
+        let all = tasks.list().unwrap();
+        assert_eq!(all[1].due, Some(due));
+        assert_eq!(all[0].deadline, Some(tomorrow));
+        assert!(all[0].planned.is_none() && all[0].due.is_none());
+        tasks.reschedule(vec![item()], tomorrow, now).unwrap();
+        let all = tasks.list().unwrap();
+        assert_eq!(all[1].due.unwrap().time(), due.time());
+        assert!(all[1].repeat == Some(Repeat::Daily));
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn custom_phrases_are_strict_and_keep_scheduling() {
