@@ -28,7 +28,12 @@ await page.route("**/*", async route => {
 await page.clock.setFixedTime(new Date("2026-12-14T10:10:00-05:00"));
 await page.addInitScript(() => {
   const date = "2026-12-14";
-  const text = "## 9:14 AM · quick note · 4s\nTake a walk by the river.";
+  const text = [
+    "## 9:14 AM · quick note · 4s",
+    "Take a walk by the river. The footbridge is open again and the light is lovely in the mornings.",
+    "## 10:02 AM · typed",
+    "I found a quiet place under the willow to sketch the boats. Next time I’ll bring the little watercolor set.",
+  ].join("\n");
   const status = { recording: false, toggle_hotkey: "Ctrl+Alt+J", hold_hotkey: "Ctrl+Alt+K" };
   const tasks = [
     { id: 1, completed: false, title: "Return library books", due: date + "T09:00:00-05:00" },
@@ -80,11 +85,22 @@ try {
     await page.waitForSelector("#overdue-list .task-row");
     await page.waitForSelector("#today-list .task-row");
     await snapshot("today-" + width);
+    for (const selector of [".recent-capture", "#today-list .task-meta"]) {
+      const box = await page.locator(selector).first().boundingBox();
+      assert.ok(box && box.y + box.height <= height, selector + " is below the fold");
+    }
+    assert.equal(await page.getByRole("button", { name: /^Journal$/ }).count(), 1);
     for (const view of ["journal", "tasks", "review", "settings"]) {
       await page.click("#" + view + "-nav");
       if (view === "journal") await page.waitForSelector(".entry");
       if (view === "tasks") assert.equal(await page.locator("#task-list .task-row").count(), 3);
-      if (view === "settings") assert.equal(await page.inputValue("#settings-folder"), "D:/Example");
+      if (view === "settings") {
+        assert.equal(await page.inputValue("#settings-folder"), "D:/Example");
+        assert.equal(await page.locator("#save-settings").evaluate(el => el.form?.id), "settings-form");
+        const scroll = await page.locator("#settings-view .scroll-content").boundingBox();
+        const footer = await page.locator(".settings-footer").boundingBox();
+        assert.ok(scroll.y + scroll.height <= footer.y + 1, "Settings footer overlaps content");
+      }
       await snapshot(view + "-" + width);
     }
     await page.mouse.move(0, 0);
@@ -97,6 +113,12 @@ try {
     await page.click("#close-search");
     await page.waitForSelector("#workspace-search", { state: "hidden" });
   }
+
+  await open("index", 1280, 420);
+  await page.waitForSelector("#today-list .task-row");
+  await snapshot("today-wide-short");
+  const scene = await page.locator(".horizon").boundingBox();
+  assert.ok(scene.width <= scene.height * 4.4, "Short window crops the sky");
 
   await open("reminder", 364, 204);
   await page.waitForSelector("#complete-reminder:enabled");

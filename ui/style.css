@@ -204,10 +204,11 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 #today-view .view-header {
   position: relative; align-items: center; isolation: isolate; max-width: none;
   padding-inline: max(var(--gutter), calc(50% - 452px));
-  padding-block: 0; min-height: clamp(116px, 19vh, 156px);
+  --scene-height: clamp(116px, 19vh, 156px);
+  padding-block: 0; min-height: var(--scene-height);
 }
 .horizon {
-  position: absolute; inset: 0 0 0 auto; width: min(72%, 820px); z-index: -1;
+  position: absolute; inset: 0 0 0 auto; width: min(72%, calc(4.35 * var(--scene-height))); z-index: -1;
   height: 100%; pointer-events: none;
   mask-image: linear-gradient(to right, transparent, black 46%);
 }
@@ -251,6 +252,7 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 #days [aria-current="date"] .history-date { color: var(--accent-ink); background: var(--accent); font-weight: 650; }
 .journal-reader { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .journal-header {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px;
   width: 100%;
   max-width: 860px;
   align-self: center;
@@ -263,7 +265,6 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
   width: max-content;
   max-width: 100%;
   gap: 7px;
-  margin-bottom: 10px;
   text-align: center;
 }
 .day-navigation button { width: 28px; height: 25px; padding: 0; line-height: 1; font-size: 20px; }
@@ -276,7 +277,9 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
   justify-content: space-between;
   gap: 8px;
 }
-.journal-toolbar { margin: 8px 0 0; }
+.journal-toolbar, .journal-feedback { grid-column: 1/-1; }
+.journal-toolbar { margin-top: 10px; }
+#entry-count { font-size: 12px; }
 .journal-toolbar button { flex: none; }
 .journal-feedback { font-size: 12px; margin-top: 8px; color: var(--muted); min-height: 20px; }
 .journal-feedback[data-state="saved"] { color: var(--accent); }
@@ -286,7 +289,7 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 .entry, .preamble, .task-content { max-width: 904px; margin: 0 auto; }
 #entries .entry, #entries .preamble { max-width: calc(860px - 2 * var(--gutter)); }
 .entry {
-  min-width: 0; padding: 18px 4px 22px;
+  min-width: 0; padding: 17px 0 21px;
   border-top: 1px solid var(--line);
 }
 .entry:focus, .entry:focus-within { outline: none; border-color: var(--accent); }
@@ -306,14 +309,13 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 .entry-details { min-width: 0; flex-wrap: wrap; }
 .entry-actions { flex: none; }
 .entry-time { color: var(--accent); font-variant-numeric: tabular-nums; }
-.entry-chip {
-  padding: 0 5px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 500;
+.entry-time::before {
+  content: ""; display: inline-block; width: 6px; height: 6px;
+  margin: 0 8px 2px 0; border-radius: 50%; background: var(--warm);
 }
-.entry-actions button { font-size: 11px; padding: 2px 5px; color: var(--muted); background: none; border-color: transparent; }
+.entry-chip { font-weight: 400; }
+.entry-chip::before { content: "·"; margin-right: 5px; }
+.entry-actions button { font-size: 12px; padding: 4px 7px; color: var(--muted); background: none; border-color: transparent; }
 .entry-actions button:hover { background: var(--raised); color: var(--text); }
 .entry .del.confirm { color: var(--danger); }
 .entry .body {
@@ -321,8 +323,8 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 4px 0;
-  font-size: 16px;
-  line-height: 1.72;
+  font: 400 clamp(16px, 1.7vw, 18px)/1.6 Georgia, serif;
+  max-width: 67ch;
   min-height: 1.7em;
   border-radius: 3px;
 }
@@ -434,8 +436,10 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 #overdue-count { color: var(--danger); background: #492f29; }
-.schedule-panel .task-row { grid-template-columns: auto minmax(0, 1fr); padding: 10px 0; gap: 4px 8px; }
-.schedule-panel .task-actions { grid-column: 2; }
+.schedule-panel .task-row { padding: 11px 0; gap: 0 7px; }
+.schedule-panel .task-row:last-child { padding-bottom: 0; }
+.schedule-panel .task-actions { margin-top: -4px; }
+.schedule-panel .task-meta .text-button { padding: 1px 4px; }
 .schedule-panel .task-meta { gap: 2px 5px; }
 .schedule-panel .task-name { font-size: 15px; }
 .review-callout {
@@ -475,7 +479,8 @@ kbd {
   border: 0;
   background: transparent;
   padding: 1px 0;
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 1.45;
 }
 .recent-capture:hover { color: var(--accent); background: transparent; }
 
@@ -596,7 +601,12 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .tray-divider { height: 1px; background: var(--line); margin: 2px 3px; }
 #tray-error { margin: 5px 5px 0; font-size: 11px; }
 
-#settings-view .scroll-content { padding-bottom: 0; }
+#review-empty > .glyph {
+  width: 52px; height: 52px; padding: 13px; margin-bottom: 12px;
+  border-radius: 50%; background: var(--raised); color: var(--accent);
+}
+#review-today { margin-top: 18px; }
+#settings-view .scroll-content { padding-bottom: 18px; scroll-padding-block: 12px; }
 .settings-form { display: grid; gap: 13px; }
 .settings-card {
   display: grid; gap: 12px; padding: 20px; min-width: 0; border: 1px solid var(--line);
@@ -630,8 +640,8 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .settings-card > button { justify-self: start; }
 #mic-peak { width: min(100%, 250px); height: 10px; }
 .settings-footer {
-  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center;
-  gap: 8px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px; padding: 12px max(var(--gutter), calc(50% - 452px)); background: var(--bg); border-top: 1px solid var(--line);
 }
 .settings-footer p { flex: 1 1 160px; font-size: 12px; }
 
@@ -703,11 +713,26 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 }
 
 @media (max-width: 880px) {
-  .today-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "review" "schedule" "captures"; }
-  .today-grid:has(.review-callout[hidden]) { grid-template-areas: "schedule" "captures"; }
-  .schedule-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .schedule-heading { grid-column: 1/-1; }
-  #settings-view .scroll-content { scroll-padding-bottom: 74px; }
+  .sidebar { flex-basis: 64px; padding-inline: 10px; }
+  .sidebar .brand, .sidebar kbd { display: none; }
+  .sidebar button, .sidebar #record {
+    position: relative; min-height: 36px; justify-content: center;
+    gap: 0; font-size: 0; padding-inline: 0;
+  }
+  .sidebar .count {
+    position: absolute; right: -6px; top: -2px; font-size: 10px;
+    background: var(--raised); color: var(--text); padding: 0 3px;
+  }
+  .sidebar .count.large { font-size: 0; }
+  .sidebar .count.large::before { content: "9+"; font-size: 10px; }
+  .sidebar #review-count { background: #59452c; }
+  #status { justify-content: center; font-size: 0; gap: 0; }
+  .today-grid { grid-template-columns: minmax(0, 1.24fr) minmax(240px, 1fr); gap: 18px; }
+  .schedule-panel section { padding: 12px; }
+  .recent-capture { -webkit-line-clamp: 3; font-size: 15px; }
+  .recent-row { padding-bottom: 16px; }
+  .captures-heading h2, .schedule-heading h2 { font-size: 16px; }
+  .settings-footer { padding-block: 8px; }
   .journal-header, #entries { padding-inline: 16px; }
   .journal-history { flex-basis: 145px; padding-inline: 8px; }
   .entry .meta { flex-wrap: wrap; }
@@ -716,9 +741,13 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 @media (max-height: 520px) {
   .sidebar { padding-block: 9px; }
   .workspace-nav { padding-block: 7px; margin-top: 6px; }
-  .sidebar button { padding-block: 5px; }
+  .sidebar button, .sidebar #record { padding-block: 5px; min-height: 33px; }
   .view-header, .journal-header { padding-block: 12px; }
-  #today-view .view-header { min-height: 90px; }
+  #today-view .view-header { --scene-height: 90px; }
+  .schedule-panel { gap: 8px; }
+  .schedule-panel section { padding: 9px 12px; }
+  .schedule-panel section h2 { margin-bottom: 5px; }
+  .schedule-panel .task-row { padding-top: 7px; }
   #today-view .scroll-content { padding-top: 12px; }
   #day-title { font-size: 26px; }
   .empty { padding: 14px; }

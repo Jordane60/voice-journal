@@ -190,7 +190,7 @@ function taskRow(task, fromToday = false) {
   if (fromToday && task.due && Date.parse(task.due) <= Date.now()) {
     const snooze = makeButton("Snooze", () => changeTask(snooze, "snooze_task", { id: task.id }), "text-button");
     snooze.title = "Snooze for 10 minutes";
-    actions.append(snooze);
+    meta.append(snooze);
   }
   actions.append(taskAction("Edit", "edit", () => editTask(task)));
   if (!fromToday) actions.append(remove);
@@ -203,6 +203,8 @@ function renderTasks() {
   const scheduled = tasks.filter((task) => !task.completed && task.due).length;
   $("tasks-count").hidden = openCount === 0;
   $("tasks-count").textContent = openCount;
+  $("tasks-count").classList.toggle("large", openCount > 9);
+  $("tasks-nav").title = openCount ? `Tasks · ${openCount} open` : "Tasks";
   $("task-summary").textContent = `${openCount} open · ${scheduled} with reminders`;
   $("completed-filter").setAttribute("aria-pressed", String(showCompleted));
   $("open-filter").setAttribute("aria-pressed", String(!showCompleted));
@@ -354,6 +356,8 @@ function renderReview() {
   const count = needsTime.length + changes.length;
   $("review-count").hidden = count === 0;
   $("review-count").textContent = count;
+  $("review-count").classList.toggle("large", count > 9);
+  $("review-nav").title = count ? `Review · ${count} pending` : "Review";
   $("today-review").hidden = count === 0;
   $("today-review-label").textContent = `${count} ${count === 1 ? "capture needs" : "items need"} review`;
   $("review-empty").hidden = count > 0;
@@ -417,6 +421,7 @@ $("see-journal").onclick = () => setView("journal");
 $("journal-nav").onclick = () => setView("journal");
 $("tasks-nav").onclick = () => setView("tasks");
 $("today-nav").onclick = () => setView("today");
+$("review-today").onclick = () => setView("today");
 $("review-nav").onclick = () => setView("review");
 $("settings-nav").onclick = () => setView("settings");
 $("today-open-review").onclick = () => setView("review");
