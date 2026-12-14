@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Voice Journal</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="planning.css">
 </head>
 <body class="workspace-window">
   <header id="window-titlebar" class="window-titlebar" hidden>
@@ -68,14 +69,18 @@
           <div class="schedule-panel">
             <div class="schedule-heading"><h2>Schedule</h2><button id="today-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button></div>
             <section class="today-panel" aria-labelledby="overdue-title">
-              <h2 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue <span id="overdue-count" class="panel-count" hidden></span></h2>
+              <h2 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue <span id="overdue-count" class="panel-count" hidden></span><button class="text-button" id="move-open" hidden>Reschedule</button></h2>
               <ul id="overdue-list" class="task-list"></ul>
-              <p id="overdue-empty" class="muted">No overdue reminders.</p>
+              <p id="overdue-empty" class="muted">Nothing overdue.</p>
             </section>
             <section class="today-panel" aria-labelledby="upcoming-title">
               <h2 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Due today <span id="upcoming-count" class="panel-count" hidden></span></h2>
               <ul id="today-list" class="task-list"></ul>
-              <p id="today-empty" class="muted">No more reminders today.</p>
+              <p id="today-empty" class="muted">Nothing else due today.</p>
+            </section>
+            <section class="today-panel" id="planned-panel" hidden>
+              <h2>Planned for today</h2>
+              <ul id="planned-list" class="task-list"></ul>
             </section>
           </div>
           <section class="today-panel captures-panel" aria-labelledby="recent-title">
@@ -161,6 +166,7 @@
             <h2>History</h2>
             <button id="jump-today" class="text-button">Today</button>
           </div>
+          <button id="show-pins" class="text-button">Pinned entries</button>
           <input id="search" type="search" placeholder="Search entries" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
           <p id="count" class="muted" hidden></p>
           <nav id="days" aria-label="Journal days"></nav>
@@ -214,10 +220,39 @@
     </section>
     <section id="review-view" class="view" aria-labelledby="review-title" hidden>
       <header class="view-header">
-        <div><h1 id="review-title">Review</h1><p class="muted">Set missing times and confirm spoken changes.</p></div>
+        <div><h1 id="review-title">Review</h1><p class="muted">Recover recordings and confirm reminder changes.</p></div>
       </header>
       <div class="scroll-content">
         <div class="task-content">
+          <p id="recovery-error" class="error" role="alert"></p>
+          <p id="recovery-notice" role="status"></p>
+          <div id="recovery-list"></div>
+          <template id="recovery-template">
+            <details class="recovery-card">
+              <summary>
+                <svg class="glyph" aria-hidden="true"><use href="icons.svg#wave"/></svg>
+                <strong>Unsaved recording</strong>
+                <span class="recovery-date"></span>
+              </summary>
+              <div class="recovery-body">
+                <div class="recovery-player">
+                  <button type="button" class="recovery-play">Play</button>
+                  <input type="range" class="recovery-seek" min="0" max="1" step="0.1" value="0" disabled aria-label="Playback position">
+                  <span class="recovery-clock">0:00</span>
+                </div>
+                <div class="recovery-tools">
+                  <strong>Transcript</strong>
+                  <button type="button" class="recovery-retry">Retry transcription</button>
+                </div>
+                <textarea class="recovery-editor" aria-label="Recovered transcript" rows="3" placeholder="Retry transcription or type what you hear."></textarea>
+                <p class="recovery-status" role="status"></p>
+                <div class="recovery-tools">
+                  <p class="muted">Saves to the original day and archives the audio. No tasks will be created.</p>
+                  <button type="button" class="recovery-save primary" disabled>Save entry</button>
+                </div>
+              </div>
+            </details>
+          </template>
           <ul id="review-list" class="task-list"></ul>
           <div id="review-empty" class="empty" hidden>
             <svg class="glyph" aria-hidden="true"><use href="icons.svg#check"/></svg>
@@ -229,20 +264,40 @@
     </section>
   </main>
   </div>
+  <dialog id="pins-dialog" aria-labelledby="pins-title">
+    <header class="tool-heading"><h2 id="pins-title">Pinned entries</h2><button class="text-button" id="close-pins">Close</button></header>
+    <div id="pins-list" aria-live="polite"></div>
+  </dialog>
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <form id="move-form">
+      <h2 id="move-title">Reschedule overdue tasks</h2>
+      <label for="move-date">Move selected dates to</label>
+      <input id="move-date" type="date" required>
+      <p class="muted">Only overdue dates move. Reminder times and repeats stay the same.</p>
+      <div id="move-list"></div>
+      <p class="error" id="move-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" id="move-cancel">Cancel</button><button class="primary" id="move-submit">Reschedule</button></div>
+    </form>
+  </dialog>
   <dialog id="task-dialog" aria-labelledby="task-dialog-title">
     <form id="task-form">
       <h2 id="task-dialog-title">New task</h2>
       <label for="task-name">Task</label>
       <input id="task-name" required maxlength="1000" autofocus>
-      <label for="task-due">Reminder <span class="muted">· optional</span></label>
+      <div class="date-pair">
+        <div><label for="task-deadline">Deadline</label><input type="date" id="task-deadline"></div>
+        <label class="check-line"><input id="task-planned" type="checkbox">Add to Today</label>
+      </div>
+      <div class="date-pair">
+      <div><label for="task-due">Reminder <span class="muted">· optional</span></label>
       <input id="task-due" type="datetime-local">
-      <button id="clear-reminder" type="button" class="text-button">Clear reminder</button>
+      <button id="clear-reminder" type="button" class="text-button">Clear reminder</button></div><div>
       <label for="task-repeat">Repeat</label>
       <select id="task-repeat">
         <option value="">Never</option>
         <option value="daily">Daily</option>
         <option value="weekly">Weekly</option>
-      </select>
+      </select></div></div>
       <p id="task-form-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="cancel-task" type="button">Cancel</button>
@@ -277,6 +332,7 @@
   <script src="daylight.js"></script>
   <script src="titlebar.js"></script>
   <script src="app.js"></script>
+  <script src="recovery.js"></script>
   <script src="tasks.js"></script>
   <script src="settings.js"></script>
   <script src="search.js"></script>

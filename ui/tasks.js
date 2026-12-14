@@ -17,6 +17,7 @@ let initialDue = "";
 
 function setView(view) {
   if (activeView === "settings" && view !== "settings") leaveSettings();
+  if (view !== "review") pauseRecording();
   activeView = view;
   for (const name of ["today", "journal", "tasks", "review", "settings"]) {
     $(`${name === "tasks" ? "task" : name}-view`).hidden = name !== view;
@@ -38,7 +39,7 @@ function taskError(message = "") {
 async function refreshTasks() {
   const request = ++taskRequest;
   try {
-    const workspace = await invoke("task_workspace");
+    const [workspace] = await Promise.all([invoke("task_workspace"), refreshRecoveries()]);
     if (request === taskRequest) {
       tasks = workspace.tasks;
       changes = workspace.changes;
@@ -56,6 +57,11 @@ async function openSource(entry, date = entry?.date) {
   setView("journal");
   if (!await openDay(date)) return;
   if (!entry) return;
+  if (entry.pinned && (!doc.entries[entry.index]?.pinned ||
+      doc.entries[entry.index].heading !== entry.heading || !doc.entries[entry.index].body.startsWith(entry.excerpt))) {
+    journalStatus("This entry changed. Reopen Pinned entries to refresh.", "error");
+    return;
+  }
   const indexed = Number.isInteger(entry.index) && doc.entries[entry.index]?.heading === entry.heading ? entry.index : -1;
   const i = entry.transcript === undefined ? indexed
     : doc.entries.findIndex((item) => item.heading === entry.heading && item.body.trim() === entry.transcript.trim());
@@ -159,6 +165,13 @@ function taskRow(task, fromToday = false) {
     if (overdue) time.className = "overdue";
     meta.append(time);
   }
+  if (task.deadline) {
+    const date = document.createElement("time");
+    date.dateTime = task.deadline;
+    date.textContent = "Due " + (task.deadline === today() ? "today" : shortDate(task.deadline));
+    if (!task.completed && task.deadline < today()) date.className = "overdue";
+    meta.append(date);
+  }
   if (task.repeat) {
     const repeat = document.createElement("span");
     repeat.textContent = task.repeat === "daily" ? "Repeats daily" : "Repeats weekly";
@@ -168,6 +181,13 @@ function taskRow(task, fromToday = false) {
   if (task.source || task.entry) {
     meta.append(makeButton(task.entry ? "View capture ↗" : "View entry day ↗",
       () => openSource(task.entry, task.entry?.date || task.source), "text-button"));
+  }
+  const planned = task.planned === today();
+  if (!task.completed && (!fromToday || planned)) {
+    const plan = makeButton(planned ? "Remove from Today" : "Add to Today", () =>
+      changeTask(plan, "plan_task", { id: task.id, add: !planned }), "text-button");
+    plan.setAttribute("aria-pressed", String(planned));
+    meta.append(plan);
   }
   if (meta.childNodes.length) content.append(meta);
 
@@ -189,7 +209,7 @@ function taskRow(task, fromToday = false) {
   });
   if (fromToday && task.due && Date.parse(task.due) <= Date.now()) {
     const snooze = makeButton("Snooze", () => changeTask(snooze, "snooze_task", { id: task.id }), "text-button");
-    snooze.title = "Snooze for 10 minutes";
+    snooze.title = "Delay the reminder 10 minutes. Deadline stays the same.";
     meta.append(snooze);
   }
   actions.append(taskAction("Edit", "edit", () => editTask(task)));
@@ -215,8 +235,8 @@ function renderTasks() {
   const rows = [];
   let previous;
   for (const task of visible) {
-    const group = !task.due ? "No reminder" : dueTime(task) <= now ? "Overdue"
-      : new Date(task.due).toDateString() === now.toDateString() ? "Today" : "Upcoming";
+    const group = !task.due && !task.deadline ? "Unscheduled" : dueTime(task) <= now ? "Overdue"
+      : new Date(dueTime(task)).toDateString() === now.toDateString() ? "Today" : "Upcoming";
     if (!showCompleted && group !== previous) {
       const label = document.createElement("li");
       label.className = "task-section";
@@ -224,6 +244,7 @@ function renderTasks() {
       heading.textContent = group;
       if (group === "Overdue") heading.className = "overdue";
       label.append(heading);
+      if (group === "Overdue") label.append(makeButton("Reschedule", showMove, "text-button"));
       rows.push(label);
       previous = group;
     }
@@ -235,7 +256,9 @@ function renderTasks() {
   $("task-examples").hidden = showCompleted;
 }
 
-const dueTime = (task) => task.due ? Date.parse(task.due) : Infinity;
+const shortDate = day => new Date(day + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const dueTime = task => Math.min(task.due ? Date.parse(task.due) : Infinity,
+  task.deadline ? Date.parse(task.deadline + "T23:59:59.999") : Infinity);
 const byDue = (a, b) => dueTime(a) - dueTime(b) || b.id - a.id;
 
 let todayKey = "";
@@ -247,12 +270,16 @@ function renderToday(force = false) {
   const overdue = open.filter((task) => dueTime(task) <= now);
   const todayTasks = open.filter((task) => dueTime(task) > now && dueTime(task) < tomorrow);
   const day = today();
-  const key = JSON.stringify([day, overdue.map((task) => task.id), todayTasks.map((task) => task.id)]);
+  const planned = open.filter(task => task.planned === day && dueTime(task) >= tomorrow);
+  const key = JSON.stringify([day, planned.map(task => task.id), overdue.map((task) => task.id), todayTasks.map((task) => task.id)]);
   if (!force && todayKey === key) return;
   todayKey = key;
   $("today-date").textContent = dayTitle(day);
   $("overdue-list").replaceChildren(...overdue.map((task) => taskRow(task, true)));
   $("today-list").replaceChildren(...todayTasks.map((task) => taskRow(task, true)));
+  $("planned-panel").hidden = !planned.length;
+  $("planned-list").replaceChildren(...planned.map(task => taskRow(task, true)));
+  $("move-open").hidden = !overdue.length;
   $("overdue-empty").hidden = overdue.length > 0;
   $("today-empty").hidden = todayTasks.length > 0;
   $("overdue-count").hidden = overdue.length === 0;
@@ -354,7 +381,7 @@ function changeReviewRow(change) {
 
 function renderReview() {
   const needsTime = tasks.filter((task) => !task.completed && task.needs_review);
-  const count = needsTime.length + changes.length;
+  const count = needsTime.length + changes.length + recoveryCount();
   $("review-count").hidden = count === 0;
   $("review-count").textContent = count;
   $("review-count").classList.toggle("large", count > 9);
@@ -368,7 +395,7 @@ function renderReview() {
     const actions = document.createElement("div");
     actions.className = "review-actions";
     const keep = makeButton("Keep without reminder", () => changeTask(keep, "save_task", {
-      id: task.id, title: task.title, due: null, repeat: null
+      id: task.id, title: task.title, deadline: task.deadline || null, due: null, repeat: null
     }), "text-button");
     actions.append(keep, makeButton("Set reminder time", () => editTask(task), "primary"));
     row.append(actions);
@@ -388,6 +415,8 @@ function editTask(task = null) {
   editingTask = task;
   $("task-dialog-title").textContent = task ? "Edit task" : "New task";
   $("task-form-error").hidden = true;
+  $("task-deadline").value = task?.deadline || "";
+  $("task-planned").checked = task ? task.planned === today() : activeView === "today";
   taskName.value = task?.title || "";
   initialDue = dateTimeInput(task?.due);
   taskDue.value = initialDue;
@@ -404,6 +433,7 @@ taskForm.onsubmit = async (event) => {
   const due = taskDue.value === initialDue ? editingTask?.due : taskDue.value;
   try {
     await invoke("save_task", {
+      deadline: $("task-deadline").value || null, planned: $("task-planned").checked,
       id: editingTask?.id ?? null, title: taskName.value, due: due || null, repeat: due ? taskRepeat.value || null : null
     });
     if (!editingTask) showCompleted = false;
@@ -460,3 +490,74 @@ async function checkTasksRequest() {
     if (previous !== todayKey) renderTasks();
   }, 30_000);
 })();
+
+const moveDialog = $("move-dialog");
+$("move-open").onclick = showMove;
+$("move-cancel").onclick = () => moveDialog.close();
+moveDialog.oncancel = event => {
+  if ($("move-cancel").disabled) event.preventDefault();
+};
+
+function showMove() {
+  const target = $("move-date");
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  target.min = today();
+  target.value = dateTimeInput(tomorrow).slice(0, 10);
+  $("move-error").textContent = "";
+  const previewTime = Date.now();
+  const previewDay = today();
+  const rows = tasks.filter(task => !task.completed && dueTime(task) <= previewTime).sort(byDue).map(task => {
+    const label = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = true;
+    check.onchange = preview;
+    const title = document.createElement("span");
+    const detail = document.createElement("small");
+    title.textContent = task.title;
+    title.append(detail);
+    label.append(check, title);
+    return { task, check, label, detail };
+  });
+  const selected = () => rows.filter(row => row.check.checked);
+  function preview() {
+    for (const { task, check, detail } of rows) {
+      const dates = [];
+      const arrow = check.checked && target.value ? " → " + shortDate(target.value) : "";
+      if (task.deadline && task.deadline < previewDay) dates.push("Deadline " + shortDate(task.deadline) + arrow);
+      if (task.due && Date.parse(task.due) <= previewTime) {
+        const due = new Date(task.due);
+        dates.push("Reminder " + shortDate(dateTimeInput(due).slice(0, 10)) + arrow +
+          " at " + due.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }));
+      }
+      detail.textContent = dates.join(" · ");
+    }
+    $("move-submit").textContent = "Reschedule (" + selected().length + ")";
+    $("move-submit").disabled = !selected().length;
+  }
+  $("move-list").replaceChildren(...rows.map(row => row.label));
+  target.oninput = preview;
+  preview();
+  $("move-form").onsubmit = async event => {
+    event.preventDefault();
+    if (previewDay !== today() || selected().some(({ task }) =>
+      Date.parse(task.due) > previewTime && Date.parse(task.due) <= Date.now())) {
+      $("move-error").textContent = "The schedule changed. Reopen the preview.";
+      return;
+    }
+    const items = selected().map(({ task: { id, due, deadline } }) => ({ id, due, deadline }));
+    const controls = [...event.target.elements];
+    controls.forEach(el => el.disabled = true);
+    try {
+      await invoke("move_overdue", { items, date: target.value });
+      moveDialog.close();
+      await refreshTasks();
+    } catch (error) {
+      $("move-error").textContent = String(error);
+    } finally {
+      controls.forEach(el => el.disabled = false);
+    }
+  };
+  moveDialog.showModal();
+}

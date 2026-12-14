@@ -44,8 +44,26 @@ tomorrow at 9 AM” to schedule a reminder. The whole dictation also stays in th
 journal. With no day or AM/PM, “at 8:05” means the next occurrence of 8:05.
 If the app can't parse a time, it tells you the task was saved without a reminder.
 
-**Today** shows overdue and upcoming reminders for the day, plus recent
-captures. A recording can create several linked items. Try “Task, email Sam and
+Choose **Add to Today** on an open task to plan it without an alarm. The plan
+clears at local midnight and unfinished tasks stay in **Tasks**. A **Deadline**
+is an optional calendar date. A **Reminder** is a separate alert, so you can
+set a Thursday reminder for a Friday deadline. Snoozing only moves the alert.
+
+In **Today → Overdue**, choose **Reschedule** to preview and select tasks.
+Only overdue dates move. Reminder times stay on the local clock and repeats
+keep their frequency. If a time is invalid on the new date, the entire change
+is cancelled.
+
+Choose **Pin** on a journal entry and find it in **Journal → Pinned entries**.
+The pin is a Markdown comment in the heading. Keep the comment with the
+heading when editing the file outside the app.
+
+**Review** lists failed recordings kept in `_unsaved_audio`. Play one, retry
+transcription locally or type a correction, then choose **Save entry**. This
+writes to the original journal day and moves the WAV into
+`_unsaved_audio/recovered`. Recovery never creates tasks or reminders.
+
+A recording can create several linked items. Try “Task, email Sam and
 remind me to call the bank at 4.” A reminder with an unclear time goes to
 **Review**, where you can set a time or keep the task without one.
 
