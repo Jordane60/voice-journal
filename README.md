@@ -2,7 +2,7 @@
   <img src="docs/assets/voice-journal.svg" width="100" height="100" alt="">
   <h1>Voice Journal</h1>
   <p><strong>Speak a thought. Keep it in Markdown.</strong></p>
-  <p>A Windows journal with local transcription, tasks and reminders.</p>
+  <p>A Windows journal with local transcription, tasks, and reminders.</p>
   <p>
     <a href="#get-started">Get started</a> ·
     <a href="docs/guide.md">User guide</a> ·
@@ -11,11 +11,11 @@
   </p>
 </div>
 
-![Today in Voice Journal, with sample journal entries, an overdue library return and a repeating reminder to walk the dog](docs/assets/today.png)
+![Today in Voice Journal, with sample journal entries, an overdue library return, and a repeating reminder to walk the dog](docs/assets/today.png)
 
 Hold **Ctrl + Alt + K** while you speak. Release it to save a timestamped entry
 in today's Markdown file. A small waveform shows when the microphone is live,
-so you can keep writing, reading or working in the app you already have open.
+so you can keep writing, reading, or working in the app you already have open.
 
 ## Get started
 
@@ -48,11 +48,11 @@ this PC while Voice Journal is running.
 
 - **Today** brings recent captures and your schedule together. Add an untimed
   task for the day or preview new dates for several overdue tasks at once.
-- **Journal** lets you edit a passage, pin an entry or type a new note.
+- **Journal** lets you edit a passage, pin an entry, or type a new note.
 - **Tasks** keeps deadlines separate from alerts. A report can be due Friday
   with a reminder on Thursday.
 - **Review** lets you confirm uncertain times or recover a failed recording.
-  Listen, retry transcription and edit the text before saving it to the original day.
+  Listen, retry transcription, and edit the text before saving it to the original day.
 
 | Default shortcut | Action |
 | --- | --- |
@@ -73,12 +73,12 @@ these files to stay on this PC. Changing the folder in Settings leaves old
 entries and tasks where they are.
 
 See the [user guide](docs/guide.md) for voice commands, repeat schedules,
-recovery and [advanced settings](docs/guide.md#settings).
+recovery, and [advanced settings](docs/guide.md#settings).
 
 ## Development
 
-Voice Journal uses Rust, Tauri and a plain HTML, CSS and JavaScript interface.
-The [development guide](DEVELOPMENT.md) covers prerequisites, checks and Windows packaging.
+Voice Journal uses Rust, Tauri, and a plain HTML, CSS, and JavaScript interface.
+The [development guide](DEVELOPMENT.md) covers prerequisites, checks, and Windows packaging.
 
 ```powershell
 npm ci --ignore-scripts
@@ -87,4 +87,4 @@ npm run build:dev
 ```
 
 Use synthetic examples for bug reports and screenshots. Leave personal notes,
-recordings, speech models and local settings out of contributions.
+recordings, speech models, and local settings out of contributions.

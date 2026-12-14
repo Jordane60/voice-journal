@@ -6,7 +6,7 @@
   It changes to a processing animation during transcription and shows a preview
   once the entry is saved. It never takes focus.
 - The **Today** landscape follows your local clock, blending between dawn,
-  daytime, sunset, twilight and night. Turn off animation effects in Windows
+  daytime, sunset, twilight, and night. Turn off animation effects in Windows
   to keep the landscape and recording indicator still.
 - **Journal window** (left-click the tray icon): browse days, edit entries in place,
   search, add typed entries, and start dictation from a button.
@@ -103,7 +103,7 @@ the file include:
 ## Building
 
 See [Development and releases](../DEVELOPMENT.md) for the local checks, UI
-previews, pull request workflow and manual Windows builds.
+previews, pull request workflow, and manual Windows builds.
 
 ```
 cargo build --release --manifest-path src-tauri/Cargo.toml                # Vulkan (needs the Vulkan SDK)
