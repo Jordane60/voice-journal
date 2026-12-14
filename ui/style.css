@@ -404,7 +404,7 @@ kbd {
   align-items: start; gap: 20px clamp(20px, 3vw, 42px);
 }
 .today-grid:has(.review-callout[hidden]) { grid-template-areas: "captures schedule"; }
-.captures-panel { grid-area: captures; }
+.captures-panel { grid-area: captures; container-type: inline-size; }
 .schedule-panel { grid-area: schedule; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .captures-heading, .schedule-heading {
   display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px;
@@ -481,6 +481,9 @@ kbd {
   padding: 1px 0;
   font-size: 16px;
   line-height: 1.45;
+}
+@container (max-width: 420px) {
+  .recent-capture { -webkit-line-clamp: 3; font-size: 15px; }
 }
 .recent-capture:hover { color: var(--accent); background: transparent; }
 
@@ -729,7 +732,6 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   #status { justify-content: center; font-size: 0; gap: 0; }
   .today-grid { grid-template-columns: minmax(0, 1.24fr) minmax(240px, 1fr); gap: 18px; }
   .schedule-panel section { padding: 12px; }
-  .recent-capture { -webkit-line-clamp: 3; font-size: 15px; }
   .recent-row { padding-bottom: 16px; }
   .captures-heading h2, .schedule-heading h2 { font-size: 16px; }
   .settings-footer { padding-block: 8px; }

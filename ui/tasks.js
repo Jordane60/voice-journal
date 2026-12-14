@@ -205,6 +205,7 @@ function renderTasks() {
   $("tasks-count").textContent = openCount;
   $("tasks-count").classList.toggle("large", openCount > 9);
   $("tasks-nav").title = openCount ? `Tasks · ${openCount} open` : "Tasks";
+  $("tasks-nav").setAttribute("aria-label", $("tasks-nav").title);
   $("task-summary").textContent = `${openCount} open · ${scheduled} with reminders`;
   $("completed-filter").setAttribute("aria-pressed", String(showCompleted));
   $("open-filter").setAttribute("aria-pressed", String(!showCompleted));
@@ -358,6 +359,7 @@ function renderReview() {
   $("review-count").textContent = count;
   $("review-count").classList.toggle("large", count > 9);
   $("review-nav").title = count ? `Review · ${count} pending` : "Review";
+  $("review-nav").setAttribute("aria-label", $("review-nav").title);
   $("today-review").hidden = count === 0;
   $("today-review-label").textContent = `${count} ${count === 1 ? "capture needs" : "items need"} review`;
   $("review-empty").hidden = count > 0;

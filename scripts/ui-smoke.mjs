@@ -40,6 +40,11 @@ await page.addInitScript(() => {
     { id: 2, completed: false, title: "Walk the dog", due: date + "T17:30:00-05:00", repeat: "daily" },
     { id: 3, completed: false, title: "Buy a sketchbook" },
   ];
+  if (location.search === "?many") {
+    const sample = tasks[2];
+    tasks.length = 0;
+    for (let id = 1; id <= 12; id++) tasks.push({ ...sample, id, needs_review: true });
+  }
   const data = {
     status, task_workspace: { tasks, changes: [] }, list_days: [{ date, label: "Today" }],
     read_day: { text }, recent_days: [{ date, text }], take_workspace_view: null,
@@ -114,6 +119,20 @@ try {
     await page.waitForSelector("#workspace-search", { state: "hidden" });
   }
 
+  await open("index", 880, 520);
+  await page.waitForSelector(".recent-capture");
+  for (const width of [880, 881]) {
+    await page.setViewportSize({ width, height: 520 });
+    assert.equal(await page.locator(".recent-capture").first().evaluate(el =>
+      getComputedStyle(el).webkitLineClamp), "3");
+    await snapshot("today-breakpoint-" + width);
+  }
+  await page.setViewportSize({ width: 700, height: 420 });
+  await page.goto("https://journal.test/index.html?many");
+  await page.waitForSelector("#tasks-count.large");
+  for (const name of ["Tasks · 12 open", "Review · 12 pending"]) {
+    assert.equal(await page.getByRole("button", { name, exact: true }).count(), 1);
+  }
   await open("index", 1280, 420);
   await page.waitForSelector("#today-list .task-row");
   await snapshot("today-wide-short");
