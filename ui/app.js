@@ -5,6 +5,16 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
+function glyph(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "icons.svg#" + name);
+  svg.setAttribute("class", "glyph");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+
 const els = {
   search: $("search"), count: $("count"), days: $("days"), title: $("day-title"),
   status: $("status"), entries: $("entries"), empty: $("empty"),
@@ -172,7 +182,7 @@ function render({ scrollEnd = false, freshFrom = -1 } = {}) {
       month: "long", day: "numeric", ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {})
     });
   }
-  els.write.textContent = current && current !== today() ? "+ Write today" : "+ Write entry";
+  els.write.querySelector("span").textContent = current && current !== today() ? "Write today" : "Write entry";
   const frag = document.createDocumentFragment();
   const pre = (doc?.preamble || "").replace(/^# .*\n?/, "").trim();
   updateEntryCount();
@@ -204,7 +214,8 @@ function card(e, fresh) {
   const [time, ...metadata] = e.heading.split(" · ");
   const stamp = document.createElement("span");
   stamp.className = "entry-time";
-  stamp.textContent = time;
+  const source = metadata[0] === "typed" ? "edit" : metadata.length ? "wave" : "journal";
+  stamp.append(glyph(source), time);
   h.append(stamp);
   for (const item of metadata) {
     const label = document.createElement("span");
@@ -215,7 +226,8 @@ function card(e, fresh) {
   const actions = document.createElement("div");
   actions.className = "entry-actions";
   const copy = document.createElement("button");
-  copy.textContent = "Copy";
+  copy.title = "Copy entry";
+  copy.append(glyph("copy"));
   copy.disabled = !e.body.trim();
   copy.setAttribute("aria-label", `Copy entry at ${time}`);
   copy.onclick = async () => {
@@ -228,12 +240,20 @@ function card(e, fresh) {
   };
   const del = document.createElement("button");
   del.className = "del";
-  del.textContent = "Delete";
+  function resetDelete() {
+    del.classList.remove("confirm");
+    del.replaceChildren(glyph("trash"));
+    del.title = "Delete entry";
+    del.setAttribute("aria-label", "Delete entry at " + time);
+  }
+  resetDelete();
   del.onclick = () => {
     if (!del.classList.contains("confirm")) {
       del.classList.add("confirm");
-      del.textContent = "Click again to delete";
-      setTimeout(() => { del.classList.remove("confirm"); del.textContent = "Delete"; }, 3000);
+      del.textContent = "Delete?";
+      del.title = "Click again to delete";
+      del.setAttribute("aria-label", "Confirm delete entry at " + time);
+      setTimeout(resetDelete, 3000);
       return;
     }
     const index = doc.entries.indexOf(e);
@@ -248,7 +268,8 @@ function card(e, fresh) {
   };
   const pin = document.createElement("button");
   function updatePin() {
-    pin.textContent = e.pinned ? "Pinned" : "Pin";
+    pin.replaceChildren(glyph("pin"));
+    pin.setAttribute("aria-label", "Pin entry at " + time);
     pin.setAttribute("aria-pressed", String(!!e.pinned));
     pin.title = e.pinned ? "Unpin entry" : "Pin entry";
     pin.disabled = !!e.draft;

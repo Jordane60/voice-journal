@@ -116,21 +116,11 @@ async function changeTask(button, command, args) {
   }
 }
 
-function taskIcon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  const use = document.createElementNS(svg.namespaceURI, "use");
-  use.setAttribute("href", "icons.svg#" + name);
-  svg.setAttribute("class", "glyph");
-  svg.setAttribute("aria-hidden", "true");
-  svg.append(use);
-  return svg;
-}
-
 function taskAction(label, icon, click) {
   const button = makeButton("", click, "text-button task-action");
   button.title = label;
   button.setAttribute("aria-label", label);
-  button.append(taskIcon(icon));
+  button.append(glyph(icon));
   return button;
 }
 
@@ -146,6 +136,7 @@ function taskRow(task, fromToday = false) {
   check.setAttribute("aria-label", `${task.completed ? "Reopen" : "Complete"} ${task.title}`);
 
   const content = document.createElement("div");
+  content.className = "task-copy";
   const title = document.createElement("div");
   title.className = "task-name";
   title.textContent = task.title;
@@ -161,7 +152,7 @@ function taskRow(task, fromToday = false) {
     time.textContent = due.toLocaleString(undefined, {
       ...(sameDay ? {} : {month: "short", day: "numeric"}), hour: "numeric", minute: "2-digit"
     });
-    time.prepend(taskIcon("clock"));
+    time.prepend(glyph("clock"));
     if (overdue) time.className = "overdue";
     meta.append(time);
   }
@@ -175,7 +166,7 @@ function taskRow(task, fromToday = false) {
   if (task.repeat) {
     const repeat = document.createElement("span");
     repeat.textContent = task.repeat === "daily" ? "Repeats daily" : "Repeats weekly";
-    repeat.prepend(taskIcon("repeat"));
+    repeat.prepend(glyph("repeat"));
     meta.append(repeat);
   }
   if (task.source || task.entry) {
@@ -202,7 +193,7 @@ function taskRow(task, fromToday = false) {
     remove.textContent = "Delete?";
     remove.setAttribute("aria-label", "Confirm delete");
     setTimeout(() => {
-      remove.replaceChildren(taskIcon("trash"));
+      remove.replaceChildren(glyph("trash"));
       remove.setAttribute("aria-label", "Delete");
       delete remove.dataset.confirm;
     }, 3000);
@@ -316,7 +307,11 @@ function renderRecent() {
     const statuses = [];
     if (linked.length) statuses.push(`${linked.length} task${linked.length === 1 ? "" : "s"}`);
     if (linked.some((task) => task.needs_review) || pendingChange) statuses.push("Needs review");
-    meta.textContent = [entry.date === today() ? "Today" : dayTitle(entry.date), entry.heading].join(" · ");
+    const [time, ...details] = entry.heading.split(" · ");
+    const stamp = document.createElement("time");
+    stamp.textContent = entry.date === today() ? time : dayTitle(entry.date) + " · " + time;
+    meta.append(stamp);
+    if (details.length) meta.append(" · " + details.join(" · "));
     for (const status of statuses) {
       const chip = document.createElement("span");
       chip.className = "capture-chip";

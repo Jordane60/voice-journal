@@ -135,7 +135,12 @@ try {
     for (const view of ["journal", "tasks", "review", "settings"]) {
       await page.click("#" + view + "-nav");
       if (view === "journal") await page.waitForSelector(".entry");
-      if (view === "tasks") assert.equal(await page.locator("#task-list .task-row").count(), 3);
+      if (view === "tasks") {
+        const rows = page.locator("#task-list .task-row");
+        assert.equal(await rows.count(), 3);
+        const last = await rows.last().boundingBox();
+        assert.ok(last.y + last.height <= height, "Short sample tasks should fit without scrolling");
+      }
       if (view === "settings") {
         assert.equal(await page.inputValue("#settings-folder"), "D:/Example");
         assert.equal(await page.inputValue("#settings-quick"), "Ctrl+Alt+N");
@@ -153,6 +158,19 @@ try {
         assert.ok(scroll.y + scroll.height <= footer.y + 1, "Settings footer overlaps content");
       }
       await snapshot(view + "-" + width);
+      if (view === "journal") {
+        const actions = page.locator(".entry-actions").first().getByRole("button");
+        assert.equal(await actions.count(), 3);
+        await actions.first().focus();
+        await page.keyboard.press("Shift+Tab");
+        for (const action of await actions.all()) {
+          assert.ok(await action.getAttribute("aria-label"));
+          assert.ok(await action.getAttribute("title"));
+          await page.keyboard.press("Tab");
+          assert.equal(await action.evaluate(el => getComputedStyle(el).outlineStyle), "solid");
+          assert.ok(await action.locator("svg").evaluate(el => el.getBBox().width > 0));
+        }
+      }
     }
     await page.mouse.move(0, 0);
     await page.keyboard.press("Control+k");
@@ -228,6 +246,14 @@ try {
   for (const name of ["Tasks · 12 open", "Review · 12 pending"]) {
     assert.equal(await page.getByRole("button", { name, exact: true }).count(), 1);
   }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.click("#tasks-nav");
+  await page.locator("#task-list .task-name").first().evaluate(el => {
+    el.textContent = "Confirm the new library opening hours and check the return date for the field guide.";
+  });
+  await snapshot("tasks-wrapped-700");
+  assert.equal(await page.locator("#task-view").evaluate(el => getComputedStyle(el).animationName), "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await open("index", 1280, 420);
   await page.waitForSelector("#today-list .task-row");
   await snapshot("today-wide-short");

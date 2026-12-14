@@ -15,7 +15,7 @@ header span { padding-left: 10px; border-left: 1px solid var(--line); }
 #hide { padding: 2px 7px; margin-left: auto; font-size: 12px; border-color: var(--line); border-radius: 6px; }
 textarea {
   flex: 1; min-height: 0; margin: 13px 12px 12px 18px; padding: 0 6px 0 0;
-  color: var(--text); font: 18px/1.5 Georgia, serif; caret-color: var(--accent);
+  color: var(--text); font: 18px/1.5 var(--book); caret-color: var(--accent);
   background: transparent; resize: none; border: none; outline: none;
 }
 textarea::placeholder { color: #a5b6a9; }
@@ -25,6 +25,5 @@ footer { padding: 10px 16px; border-top: 1px solid var(--line); background: #000
 #save { margin-left: auto; flex: none; font-size: 13px; }
 #save span { margin-left: 6px; }
 @media (prefers-reduced-motion: no-preference) {
-  main { animation: appear .14s ease-out; }
-  button { transition: background .14s, opacity .14s; }
+  main { animation: appear var(--settle); }
 }
