@@ -618,7 +618,11 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .capture-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; }
 .capture-pill.busy .capture-mark { color: var(--warm); }
 .capture-pill.rec .capture-mark, .capture-pill.fail .capture-mark { color: var(--danger); }
-.capture-mark .bars { display: none; align-items: center; gap: 2px; height: 32px; }
+.capture-mark .bars {
+  display: none; align-items: center; gap: 2px; height: 32px;
+  /* Keep a little more contrast on the right where live samples arrive. */
+  mask-image: linear-gradient(to right, #0001, #000 19%, #000 83%, #0004);
+}
 .capture-mark .bars i {
   width: 2px; height: var(--level, 3px); border-radius: 2px; background: currentColor;
 }
