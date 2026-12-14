@@ -43,6 +43,15 @@ pub fn fmt_day_title(d: NaiveDate) -> String {
     format!("{}, {} {}, {}", d.format("%A"), d.format("%B"), d.day(), d.year())
 }
 
+pub fn entry_heading(when: &DateTime<Local>, label: Option<&str>, seconds: f32) -> String {
+    let mut heading = fmt_clock(when);
+    if let Some(label) = label {
+        heading.push_str(&format!(" · {label}"));
+    }
+    heading.push_str(&format!(" · {}", fmt_duration(seconds)));
+    heading
+}
+
 impl Journal {
     pub fn new(dir: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dir);
@@ -67,16 +76,12 @@ impl Journal {
         if new {
             writeln!(f, "# {}\n", fmt_day_title(when.date_naive()))?;
         }
-        let mut heading = format!("## {}", fmt_clock(when));
-        if let Some(l) = label {
-            heading.push_str(&format!(" · {l}"));
-        }
-        heading.push_str(&format!(" · {}", fmt_duration(seconds)));
-        write!(f, "{heading}\n\n{}\n\n", text.trim())?;
+        let heading = entry_heading(when, label, seconds);
+        write!(f, "## {heading}\n\n{}\n\n", text.trim())?;
         Ok(path)
     }
 
-    fn days(&self) -> Vec<NaiveDate> {
+    pub(crate) fn days(&self) -> Vec<NaiveDate> {
         let mut days: Vec<NaiveDate> = fs::read_dir(&self.dir)
             .into_iter()
             .flatten()
@@ -113,6 +118,18 @@ impl Journal {
                 },
             })
             .collect()
+    }
+
+    pub fn recent_days(&self) -> Vec<DayText> {
+        let mut entries = 0;
+        let mut recent = Vec::new();
+        for day in self.days().into_iter().take(4) {
+            let Ok(text) = self.read_day(&day.format("%Y-%m-%d").to_string()) else { continue };
+            entries += count_entries(&text.text);
+            recent.push(text);
+            if entries >= 6 { break; }
+        }
+        recent
     }
 
     fn parse(date: &str) -> Result<NaiveDate, String> {

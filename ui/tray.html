@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Journal tray menu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="tray-window" data-navigation="pointer">
+  <section class="tray-panel" aria-label="Voice Journal">
+    <header class="tray-header">
+      <span class="brand-mark"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+      <div><strong>Voice Journal</strong><p id="tray-status" class="muted" role="status">Ready to record</p></div>
+    </header>
+    <div id="tray-actions" class="tray-actions" role="menu" aria-label="Voice Journal actions">
+      <button role="menuitem" data-action="journal"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Open journal</button>
+      <button role="menuitem" data-action="today"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Go to Today</button>
+      <button role="menuitem" data-action="toggle"><span id="tray-record-icon" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="icons.svg#mic"/></svg><svg class="glyph" aria-hidden="true"><use href="icons.svg#stop"/></svg></span><span id="tray-record">Start dictation</span><kbd id="tray-shortcut" hidden></kbd></button>
+      <div class="tray-divider" role="separator"></div>
+      <button role="menuitem" data-action="folder"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Open journal folder</button>
+      <button role="menuitem" data-action="settings"><svg class="glyph" aria-hidden="true"><use href="icons.svg#settings"/></svg>Open settings</button>
+      <button role="menuitemcheckbox" aria-checked="false" data-action="startup"><svg class="glyph" aria-hidden="true"><use href="icons.svg#startup"/></svg>Start with Windows<span class="tray-check" aria-hidden="true">✓</span></button>
+      <div class="tray-divider" role="separator"></div>
+      <button role="menuitem" data-action="quit"><svg class="glyph" aria-hidden="true"><use href="icons.svg#quit"/></svg>Quit Voice Journal</button>
+    </div>
+    <p id="tray-error" class="error" role="alert" hidden></p>
+  </section>
+  <script src="tray.js"></script>
+</body>
+</html>

@@ -10,6 +10,9 @@
 mod audio;
 mod config;
 mod journal;
+mod search;
+mod settings;
+mod tasks;
 mod transcribe;
 
 use audio::{Recorder, WHISPER_RATE};
@@ -19,11 +22,12 @@ use journal::{DayInfo, DayText, Journal};
 use serde::Serialize;
 use std::io::Write;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::image::Image;
+#[cfg(not(windows))]
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, Wry};
@@ -31,8 +35,14 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 const MIN_SECONDS: f32 = 0.6;
-const OVERLAY_W: f64 = 320.0;
+const OVERLAY_W: f64 = 376.0;
 const OVERLAY_H: f64 = 62.0;
+const REMINDER_W: f64 = 364.0;
+const REMINDER_H: f64 = 204.0;
+#[cfg(windows)]
+const TRAY_MENU_W: f64 = 284.0;
+#[cfg(windows)]
+const TRAY_MENU_H: f64 = 300.0;
 
 pub fn log(msg: &str) {
     let line = format!("{}  {msg}\n", Local::now().format("%Y-%m-%d %H:%M:%S"));
@@ -75,10 +85,26 @@ enum Mode {
 
 #[derive(Clone, Serialize, Default)]
 struct OverlayMsg {
+    generation: u64,
     kind: String, // "rec" | "busy" | "done" | "hide"
     title: String,
     hint: String,
     ok: bool,
+    action: Option<OverlayAction>,
+}
+
+#[derive(Clone, Serialize)]
+struct OverlayAction {
+    label: &'static str,
+    target: Destination,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+enum Destination {
+    View(&'static str),
+    Entry(tasks::Entry),
+    Task(u64),
 }
 
 #[derive(Clone, Serialize)]
@@ -88,6 +114,7 @@ struct Status {
     model: String,
     toggle_hotkey: String,
     hold_hotkey: String,
+    testing_mic: bool,
 }
 
 fn make_status(st: &State) -> Status {
@@ -97,6 +124,7 @@ fn make_status(st: &State) -> Status {
         model: st.model.lock().unwrap().clone(),
         toggle_hotkey: pretty_hotkey(&st.cfg.toggle_hotkey),
         hold_hotkey: pretty_hotkey(&st.cfg.hold_hotkey),
+        testing_mic: st.mic_testing.load(Ordering::SeqCst),
     }
 }
 
@@ -108,14 +136,27 @@ struct Job {
 
 struct TrayHandles {
     tray: TrayIcon<Wry>,
+    #[cfg(not(windows))]
     status: MenuItem<Wry>,
+    #[cfg(not(windows))]
     toggle: MenuItem<Wry>,
+}
+
+#[cfg(windows)]
+struct TrayLayout {
+    height: f64,
+    anchor: Option<PhysicalPosition<f64>>,
 }
 
 struct State {
     cfg: Config,
     journal: Journal,
+    tasks: tasks::Tasks,
+    requested_view: Mutex<Option<Destination>>,
     rec: Recorder,
+    microphone: Mutex<Option<String>>,
+    mic_testing: AtomicBool,
+    test_reminder: Mutex<Option<DateTime<Local>>>,
     mode: Mutex<Option<Mode>>,
     started: Mutex<(Instant, DateTime<Local>)>,
     last_toggle: Mutex<Instant>,
@@ -125,6 +166,8 @@ struct State {
     overlay_last: Mutex<OverlayMsg>,
     overlay_gen: AtomicU64,
     tray: Mutex<Option<TrayHandles>>,
+    #[cfg(windows)]
+    tray_layout: Mutex<TrayLayout>,
     toggle_sc: Option<Shortcut>,
     hold_sc: Option<Shortcut>,
 }
@@ -138,28 +181,39 @@ fn state(app: &AppHandle) -> S {
 // ------------------------------------------------------------------ overlay
 
 fn overlay(app: &AppHandle, kind: &str, title: &str, hint: &str, ok: bool) {
+    show_overlay(app, OverlayMsg {
+        kind: kind.into(), title: title.into(), hint: hint.into(), ok, ..Default::default()
+    });
+}
+
+fn show_overlay(app: &AppHandle, mut msg: OverlayMsg) {
     let st = state(app);
     if !st.cfg.overlay {
         return;
     }
-    let msg = OverlayMsg { kind: kind.into(), title: title.into(), hint: hint.into(), ok };
-    *st.overlay_last.lock().unwrap() = msg.clone();
-    let gen = st.overlay_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let gen = {
+        let mut last = st.overlay_last.lock().unwrap();
+        msg.generation = st.overlay_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        *last = msg.clone();
+        msg.generation
+    };
     let Some(win) = app.get_webview_window("overlay") else { return };
-    if kind == "hide" {
+    if msg.kind == "hide" {
+        // Stop the recording timer even when a short capture skips transcription.
+        let _ = win.emit_to("overlay", "overlay", &msg);
         let _ = win.hide();
         return;
     }
     place_overlay(&win);
     let _ = win.emit_to("overlay", "overlay", &msg);
     let _ = win.show();
-    if kind == "done" {
+    if msg.kind == "done" {
         let app = app.clone();
-        let delay = if ok { 2500 } else { 6000 };
+        let delay = if msg.action.is_some() || !msg.ok { 6500 } else { 2500 };
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(delay));
             let st = state(&app);
-            if st.overlay_gen.load(Ordering::SeqCst) == gen {
+            if st.overlay_gen.compare_exchange(gen, gen + 1, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
                 if let Some(w) = app.get_webview_window("overlay") {
                     let _ = w.hide();
                 }
@@ -192,10 +246,10 @@ fn start_recording(app: &AppHandle, mode: Mode) {
     let st = state(app);
     {
         let mut m = st.mode.lock().unwrap();
-        if m.is_some() {
+        if m.is_some() || st.mic_testing.load(Ordering::SeqCst) {
             return;
         }
-        if let Err(e) = st.rec.start(st.cfg.microphone.clone()) {
+        if let Err(e) = st.rec.start(st.microphone.lock().unwrap().clone()) {
             drop(m);
             log(&format!("Could not open the microphone: {e}"));
             overlay(app, "done", "Microphone problem", &e, false);
@@ -229,6 +283,9 @@ fn stop_recording(app: &AppHandle) {
         let mut m = st.mode.lock().unwrap();
         let Some(mode) = m.take() else { return };
         let audio = st.rec.stop();
+        if audio.len() as f32 / WHISPER_RATE as f32 >= MIN_SECONDS {
+            st.pending.fetch_add(1, Ordering::SeqCst);
+        }
         (mode, audio, st.started.lock().unwrap().1)
     };
     let secs = audio.len() as f32 / WHISPER_RATE as f32;
@@ -238,7 +295,6 @@ fn stop_recording(app: &AppHandle) {
         refresh(app);
         return;
     }
-    st.pending.fetch_add(1, Ordering::SeqCst);
     let hint = format!("{} of audio", journal::fmt_duration(secs));
     let model = st.model.lock().unwrap().clone();
     if model.is_empty() {
@@ -246,7 +302,11 @@ fn stop_recording(app: &AppHandle) {
     } else {
         overlay(app, "busy", "Waiting for speech model...", &model, true);
     }
-    let _ = st.jobs.lock().unwrap().send(Job { started, audio, mode });
+    if let Err(error) = st.jobs.lock().unwrap().send(Job { started, audio, mode }) {
+        st.pending.fetch_sub(1, Ordering::SeqCst);
+        keep_audio(&st, &error.0);
+        done_overlay(app, "Transcription unavailable", "Audio kept in _unsaved_audio", false);
+    }
     refresh(app);
 }
 
@@ -377,7 +437,45 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
                         } else {
                             text.clone()
                         };
-                        done_overlay(&app, "Saved to journal", &preview, true);
+                        let entry = tasks::Entry {
+                            date: job.started.date_naive(),
+                            heading: journal::entry_heading(&job.started, label, secs),
+                            transcript: text.trim().into(),
+                        };
+                        let result = st.tasks.capture(entry.clone(), job.started);
+                        match result {
+                            Ok(result) if result.added > 0 || result.review > 0 => {
+                                tasks_changed(&app);
+                                let due = result.due.map(|due| due.format("%b %-d · %-I:%M:%S %p").to_string());
+                                let tasks_target = result.first_task.filter(|_| result.added == 1)
+                                    .map(Destination::Task).unwrap_or(Destination::View("tasks"));
+                                if result.review > 0 {
+                                    let hint = if result.added > result.review {
+                                        format!("{} tasks · {} to review", result.added, result.review)
+                                    } else {
+                                        format!("{} to review · Entry saved", result.review)
+                                    };
+                                    capture_overlay(&app, "Capture needs review", &hint, true, "Review", Destination::View("review"));
+                                } else if result.added > 1 {
+                                    let summary = format!("{} tasks created", result.added);
+                                    let hint = due.map(|due| {
+                                        if result.scheduled > 1 { format!("{} reminders · first {due}", result.scheduled) }
+                                        else { format!("Reminder due {due}") }
+                                    })
+                                        .unwrap_or_else(|| "Journal entry saved".into());
+                                    capture_overlay(&app, &summary, &hint, true, "Open tasks", tasks_target);
+                                } else if let Some(due) = due {
+                                    capture_overlay(&app, "Reminder set", &due, true, "Open task", tasks_target);
+                                } else {
+                                    capture_overlay(&app, "Task created", &preview, true, "Open task", tasks_target);
+                                }
+                            }
+                            Err(e) => {
+                                log(&format!("Could not create task: {e}"));
+                                capture_overlay(&app, "Note saved · task failed", "See voice_journal.log", false, "Open entry", Destination::Entry(entry));
+                            }
+                            Ok(_) => capture_overlay(&app, "Saved to Journal", &preview, true, "Open entry", Destination::Entry(entry)),
+                        }
                     }
                     Err(e) => {
                         log(&format!("Could not write journal: {e}"));
@@ -405,6 +503,15 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
 fn done_overlay(app: &AppHandle, title: &str, hint: &str, ok: bool) {
     if state(app).mode.lock().unwrap().is_none() {
         overlay(app, "done", title, hint, ok);
+    }
+}
+
+fn capture_overlay(app: &AppHandle, title: &str, hint: &str, ok: bool, label: &'static str, target: Destination) {
+    if state(app).mode.lock().unwrap().is_none() {
+        show_overlay(app, OverlayMsg {
+            kind: "done".into(), title: title.into(), hint: hint.into(), ok,
+            action: Some(OverlayAction { label, target }), ..Default::default()
+        });
     }
 }
 
@@ -441,6 +548,9 @@ fn keep_audio(st: &State, job: &Job) {
 // ------------------------------------------------------------------ tray
 
 fn status_line(st: &State) -> String {
+    if st.mic_testing.load(Ordering::SeqCst) {
+        return "Testing microphone".into();
+    }
     let model = st.model.lock().unwrap().clone();
     if st.mode.lock().unwrap().is_some() {
         "Recording...".into()
@@ -460,7 +570,6 @@ fn status_line(st: &State) -> String {
 fn refresh(app: &AppHandle) {
     let st = state(app);
     let recording = st.mode.lock().unwrap().is_some();
-    let toggle_mode = *st.mode.lock().unwrap() == Some(Mode::Toggle);
     let pending = st.pending.load(Ordering::SeqCst);
     let loading = !st.model.lock().unwrap().is_empty();
     let line = status_line(&st);
@@ -478,10 +587,17 @@ fn refresh(app: &AppHandle) {
             let _ = h.tray.set_icon(Some(img));
         }
         let _ = h.tray.set_tooltip(Some(format!("Voice Journal: {line}")));
-        let _ = h.status.set_text(&line);
-        let _ = h.toggle.set_text(if toggle_mode { "Stop dictation" } else { "Start dictation" });
+        #[cfg(not(windows))]
+        {
+            let _ = h.status.set_text(&line);
+            let toggle_mode = *st.mode.lock().unwrap() == Some(Mode::Toggle);
+            let _ = h.toggle.set_text(if toggle_mode { "Stop dictation" } else { "Start dictation" });
+        }
     }
-    let _ = app.emit_to("main", "status", make_status(&st));
+    let status = make_status(&st);
+    let _ = app.emit_to("main", "status", &status);
+    #[cfg(windows)]
+    let _ = app.emit_to("tray-menu", "status", &status);
 }
 
 fn open_journal(app: &AppHandle) {
@@ -493,6 +609,7 @@ fn open_journal(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Voice Journal")
+        .decorations(!cfg!(windows))
         .inner_size(1080.0, 740.0)
         .min_inner_size(700.0, 420.0)
         .center()
@@ -505,6 +622,97 @@ fn open_journal(app: &AppHandle) {
     }
 }
 
+fn open_view(app: &AppHandle, view: &'static str) {
+    open_destination(app, Destination::View(view));
+}
+
+fn open_destination(app: &AppHandle, destination: Destination) {
+    *state(app).requested_view.lock().unwrap() = Some(destination);
+    open_journal(app);
+    let _ = app.emit_to("main", "workspace-view", ());
+}
+
+fn tasks_changed(app: &AppHandle) {
+    let _ = app.emit_to("main", "tasks-changed", ());
+}
+
+fn reminder_changed(app: &AppHandle) {
+    state(app).tasks.wake_reminders();
+}
+
+fn test_due(st: &State, now: DateTime<Local>) -> Option<DateTime<Local>> {
+    st.test_reminder.lock().unwrap().filter(|due| now.signed_duration_since(*due).num_seconds() < 24)
+}
+
+fn reminder_loop(app: AppHandle) {
+    let st = state(&app);
+    let mut previous = Vec::new();
+    let mut expires = None;
+    loop {
+        let (revision, deadlines) = st.tasks.reminder_snapshot();
+        // Periodically recheck the wall clock and recognize file changes from outside the app.
+        let mut wait = Duration::from_secs(30);
+        let (changed, show) = if let Ok(mut deadlines) = deadlines {
+            let now = Local::now();
+            if let Some(test) = test_due(&st, now) {
+                deadlines.push((0, test));
+            }
+            let due: Vec<_> = deadlines.iter().copied()
+                .filter(|&(_, deadline)| deadline <= now)
+                .collect();
+            if let Some(next) = deadlines.iter().map(|&(_, deadline)| deadline).filter(|&deadline| deadline > now).min() {
+                wait = Duration::from_secs(10).min((next - Local::now()).to_std().unwrap_or_default());
+            }
+            let changed = due != previous;
+            let show = changed && due.iter().any(|deadline| !previous.contains(deadline));
+            if show || (changed && !due.is_empty() && expires.is_some()) {
+                expires = Some(Instant::now() + Duration::from_secs(24));
+            }
+            previous = due;
+            (changed, show)
+        } else {
+            (false, false)
+        };
+        let expired = expires.is_some_and(|deadline| Instant::now() >= deadline);
+        if changed || expired {
+            let hide = previous.is_empty() || expired;
+            if hide {
+                expires = None;
+            }
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if changed { tasks_changed(&handle); }
+                if let Some(window) = handle.get_webview_window("reminder") {
+                    if changed { let _ = window.emit_to("reminder", "reminders-changed", ()); }
+                    if show {
+                        place_reminder(&window);
+                        let _ = window.show();
+                    } else if hide {
+                        let _ = window.hide();
+                    }
+                }
+            });
+        }
+        if let Some(deadline) = expires {
+            wait = wait.min(deadline.saturating_duration_since(Instant::now()));
+        }
+        st.tasks.wait_for_change(revision, wait);
+    }
+}
+
+fn place_reminder(window: &tauri::WebviewWindow) {
+    let monitor = window.cursor_position().ok()
+        .and_then(|position| window.monitor_from_point(position.x, position.y).ok().flatten())
+        .or_else(|| window.primary_monitor().ok().flatten());
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let scale = monitor.scale_factor();
+        let x = (area.size.width as i32 - ((REMINDER_W + 14.0) * scale) as i32).max(0);
+        let y = (area.size.height as i32 - ((REMINDER_H + 14.0) * scale) as i32).max(0);
+        let _ = window.set_position(PhysicalPosition::new(area.position.x + x, area.position.y + y));
+    }
+}
+
 fn open_path(p: &std::path::Path) {
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(p).spawn();
@@ -512,7 +720,88 @@ fn open_path(p: &std::path::Path) {
     let _ = std::process::Command::new("xdg-open").arg(p).spawn();
 }
 
+fn toggle_autostart(app: &AppHandle) -> Result<(), String> {
+    let startup = app.autolaunch();
+    let enabled = startup.is_enabled().map_err(|e| e.to_string())?;
+    if enabled { startup.disable() } else { startup.enable() }.map_err(|e| e.to_string())
+}
+
+fn quit_from_tray(app: &AppHandle) -> Result<(), String> {
+    let st = state(app);
+    if st.mode.lock().unwrap().is_some() || st.mic_testing.load(Ordering::SeqCst) || st.pending.load(Ordering::SeqCst) != 0 {
+        return Err("Finish dictation or microphone testing before quitting.".into());
+    }
+    app.exit(0);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn show_tray_menu(app: &AppHandle, position: PhysicalPosition<f64>) {
+    let Some(window) = app.get_webview_window("tray-menu") else { return };
+    let height = {
+        let st = state(app);
+        let mut layout = st.tray_layout.lock().unwrap();
+        layout.anchor = Some(position);
+        layout.height
+    };
+    position_tray_menu(&window, position, height);
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = app.emit_to("tray-menu", "tray-opened", ());
+}
+
+#[cfg(windows)]
+fn position_tray_menu(window: &tauri::WebviewWindow, position: PhysicalPosition<f64>, height: f64) {
+    let monitor = window.monitor_from_point(position.x, position.y).ok().flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let scale = monitor.scale_factor();
+        let margin = (8.0 * scale) as i32;
+        let width = (TRAY_MENU_W * scale) as i32;
+        let height = (height * scale) as i32;
+        let left = area.position.x + margin;
+        let top = area.position.y + margin;
+        let right = (area.position.x + area.size.width as i32 - width - margin).max(left);
+        let bottom = (area.position.y + area.size.height as i32 - height - margin).max(top);
+        let x = (position.x as i32 - width + margin).clamp(left, right);
+        let y = (position.y as i32 - height - margin).clamp(top, bottom);
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let builder = TrayIconBuilder::with_id("main")
+        .icon(Image::from_bytes(include_bytes!("../icons/tray-loading.png"))?)
+        .tooltip("Voice Journal")
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            let app = tray.app_handle();
+            match event {
+                TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+                    if let Some(menu) = app.get_webview_window("tray-menu") {
+                        let _ = menu.hide();
+                    }
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move { open_journal(&app); });
+                }
+                #[cfg(windows)]
+                TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => {
+                    show_tray_menu(app, position);
+                }
+                _ => {}
+            }
+        });
+    #[cfg(windows)]
+    let handles = TrayHandles { tray: builder.build(app)? };
+    #[cfg(not(windows))]
+    let handles = build_native_tray(app, builder)?;
+    *state(app).tray.lock().unwrap() = Some(handles);
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn build_native_tray(app: &AppHandle, builder: TrayIconBuilder<Wry>) -> tauri::Result<TrayHandles> {
     let st = state(app);
     let status = MenuItem::with_id(app, "status", status_line(&st), false, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", "Open journal", true, None::<&str>)?;
@@ -528,46 +817,29 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         &[&status, &sep()?, &open, &toggle_item, &folder, &settings, &autostart, &sep()?, &quit],
     )?;
 
-    let tray = TrayIconBuilder::with_id("main")
-        .icon(Image::from_bytes(include_bytes!("../icons/tray-loading.png"))?)
-        .tooltip("Voice Journal")
+    let tray = builder
         .menu(&menu)
-        .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => open_journal(app),
             "toggle" => toggle(app),
             "folder" => open_path(&state(app).journal.dir),
-            "settings" => open_path(&config::config_path()),
+            "settings" => open_view(app, "settings"),
             "autostart" => {
-                let al = app.autolaunch();
-                let on = al.is_enabled().unwrap_or(false);
-                let r = if on { al.disable() } else { al.enable() };
-                if let Err(e) = r {
+                if let Err(e) = toggle_autostart(app) {
                     log(&format!("Start with Windows: {e}"));
                 }
-                let _ = autostart.set_checked(al.is_enabled().unwrap_or(false));
+                let _ = autostart.set_checked(app.autolaunch().is_enabled().unwrap_or(false));
             }
             "quit" => {
-                if state(app).mode.lock().unwrap().is_some() {
-                    stop_recording(app);
+                if let Err(e) = quit_from_tray(app) {
+                    log(&e);
+                    done_overlay(app, &e, "", false);
                 }
-                app.exit(0);
             }
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                open_journal(tray.app_handle());
-            }
-        })
         .build(app)?;
-    *st.tray.lock().unwrap() = Some(TrayHandles { tray, status, toggle: toggle_item });
-    Ok(())
+    Ok(TrayHandles { tray, status, toggle: toggle_item })
 }
 
 // ------------------------------------------------------------------ commands
@@ -583,6 +855,20 @@ fn read_day(app: AppHandle, date: String) -> Result<DayText, String> {
 }
 
 #[tauri::command]
+fn recent_days(app: AppHandle) -> Vec<DayText> {
+    state(&app).journal.recent_days()
+}
+
+#[tauri::command]
+async fn search_workspace(app: AppHandle, query: search::Query) -> Result<search::Results, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = state(&app);
+        let tasks = if query.includes_tasks() { st.tasks.list()? } else { Vec::new() };
+        Ok(search::run(&st.journal, tasks, query))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn save_day(
     app: AppHandle,
     date: String,
@@ -591,6 +877,160 @@ fn save_day(
     deleted: usize,
 ) -> Result<DayText, String> {
     state(&app).journal.save_day(&date, &text, &base, deleted)
+}
+
+#[tauri::command]
+fn task_workspace(app: AppHandle) -> Result<tasks::Workspace, String> {
+    state(&app).tasks.workspace()
+}
+
+fn parse_due(due: Option<&str>) -> Result<Option<DateTime<Local>>, String> {
+    due.map(|value| {
+        tasks::local_datetime(value)
+            .or_else(|| DateTime::parse_from_rfc3339(value).ok().map(|date| date.with_timezone(&Local)))
+            .ok_or_else(|| "Choose a valid local reminder time.".into())
+    }).transpose()
+}
+
+#[tauri::command]
+fn save_task(app: AppHandle, id: Option<u64>, title: String, due: Option<String>, repeat: Option<tasks::Repeat>) -> Result<(), String> {
+    state(&app).tasks.save(id, &title, parse_due(due.as_deref())?, repeat)?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn complete_task(app: AppHandle, id: u64, completed: bool) -> Result<(), String> {
+    if id == 0 {
+        *state(&app).test_reminder.lock().unwrap() = None;
+        reminder_changed(&app);
+        return Ok(());
+    }
+    state(&app).tasks.complete(id, completed, Local::now())?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn snooze_task(app: AppHandle, id: u64) -> Result<(), String> {
+    state(&app).tasks.snooze(id, Local::now())?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn resolve_change(app: AppHandle, id: u64, target: Option<u64>, due: Option<String>) -> Result<(), String> {
+    state(&app).tasks.resolve_change(id, target, parse_due(due.as_deref())?)?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn remove_task(app: AppHandle, id: u64) -> Result<(), String> {
+    state(&app).tasks.remove(id)?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ReminderItem {
+    id: u64,
+    title: String,
+    due: DateTime<Local>,
+}
+
+#[tauri::command]
+fn due_reminders(app: AppHandle) -> Result<Vec<ReminderItem>, String> {
+    let st = state(&app);
+    let now = Local::now();
+    let mut items = st.tasks.list()?.into_iter().filter(|task| task.is_due(now)).filter_map(|task| {
+        Some(ReminderItem { id: task.id, title: task.title, due: task.due? })
+    }).collect::<Vec<_>>();
+    if let Some(test) = test_due(&st, now) {
+        items.push(ReminderItem { id: 0, title: "Voice Journal reminder test".into(), due: test });
+    }
+    Ok(items)
+}
+
+#[tauri::command]
+fn dismiss_reminders(app: AppHandle, ids: Vec<u64>) -> Result<(), String> {
+    let st = state(&app);
+    if ids.contains(&0) {
+        *st.test_reminder.lock().unwrap() = None;
+        reminder_changed(&app);
+    }
+    if ids.iter().any(|&id| id != 0) {
+        st.tasks.dismiss(&ids, Local::now())?;
+    }
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn open_tasks_view(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("reminder") {
+        let _ = window.hide();
+    }
+    open_view(&app, "today");
+}
+
+#[tauri::command]
+fn take_workspace_view(app: AppHandle) -> Option<Destination> {
+    state(&app).requested_view.lock().unwrap().take()
+}
+
+#[tauri::command]
+fn tray_startup(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn fit_tray_menu(window: tauri::WebviewWindow, height: f64) -> Result<(), String> {
+    if window.label() != "tray-menu" || !height.is_finite() {
+        return Err("Invalid tray menu dimensions.".into());
+    }
+    #[cfg(windows)]
+    {
+        let height = height.clamp(100.0, 430.0);
+        window.set_size(tauri::LogicalSize::new(TRAY_MENU_W, height)).map_err(|e| e.to_string())?;
+        let st = state(window.app_handle());
+        let anchor = {
+            let mut layout = st.tray_layout.lock().unwrap();
+            layout.height = height;
+            layout.anchor
+        };
+        if let Some(anchor) = anchor {
+            position_tray_menu(&window, anchor, height);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn tray_action(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
+    if window.label() != "tray-menu" {
+        return Err("This action belongs to the tray menu.".into());
+    }
+    let app = window.app_handle();
+    match action.as_str() {
+        "startup" => return toggle_autostart(app),
+        "quit" => return quit_from_tray(app),
+        "close" | "journal" | "today" | "toggle" | "folder" | "settings" => (),
+        _ => return Err("Unknown tray action.".into()),
+    }
+    window.hide().map_err(|e| e.to_string())?;
+    match action.as_str() {
+        "journal" => open_view(app, "journal"),
+        "today" => open_view(app, "today"),
+        "toggle" => {
+            let recording = state(app).mode.lock().unwrap().is_some();
+            if recording { stop_recording(app); } else { toggle(app); }
+        }
+        "folder" => open_path(&state(app).journal.dir),
+        "settings" => open_view(app, "settings"),
+        _ => (),
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -613,6 +1053,29 @@ fn overlay_current(app: AppHandle) -> OverlayMsg {
     let st = state(&app);
     let msg = st.overlay_last.lock().unwrap().clone();
     msg
+}
+
+#[tauri::command]
+async fn open_capture_result(window: tauri::WebviewWindow, generation: u64) -> Result<(), String> {
+    if window.label() != "overlay" {
+        return Err("This action belongs to the capture overlay.".into());
+    }
+    let app = window.app_handle();
+    let st = state(app);
+    let target = {
+        let last = st.overlay_last.lock().unwrap();
+        if generation != last.generation {
+            return Ok(());
+        }
+        last.action.as_ref().map(|action| action.target.clone())
+    };
+    if let Some(target) = target {
+        if st.overlay_gen.compare_exchange(generation, generation + 1, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            let _ = window.hide();
+            open_destination(app, target);
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -639,8 +1102,14 @@ fn main() {
         .map_err(|e| log(&format!("Bad hold_hotkey \"{}\": {e}", cfg.hold_hotkey)))
         .ok();
     let (tx, rx) = channel::<Job>();
+    let journal = Journal::new(cfg.journal_dir());
     let st: S = Arc::new(State {
-        journal: Journal::new(cfg.journal_dir()),
+        tasks: tasks::Tasks::new(&journal.dir),
+        requested_view: Mutex::new(None),
+        microphone: Mutex::new(cfg.microphone.clone()),
+        mic_testing: AtomicBool::new(false),
+        test_reminder: Mutex::new(None),
+        journal,
         rec: Recorder::spawn(),
         mode: Mutex::new(None),
         started: Mutex::new((Instant::now(), Local::now())),
@@ -651,6 +1120,8 @@ fn main() {
         overlay_last: Mutex::new(OverlayMsg::default()),
         overlay_gen: AtomicU64::new(0),
         tray: Mutex::new(None),
+        #[cfg(windows)]
+        tray_layout: Mutex::new(TrayLayout { height: TRAY_MENU_H, anchor: None }),
         toggle_sc,
         hold_sc,
         cfg,
@@ -659,6 +1130,7 @@ fn main() {
     let shortcut_state = st.clone();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_journal(app)))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -692,11 +1164,34 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_days,
             read_day,
+            recent_days,
+            search_workspace,
             save_day,
+            task_workspace,
+            save_task,
+            complete_task,
+            snooze_task,
+            resolve_change,
+            remove_task,
+            due_reminders,
+            dismiss_reminders,
+            open_tasks_view,
+            take_workspace_view,
+            tray_action,
+            tray_startup,
+            fit_tray_menu,
             toggle_recording,
             status,
             open_folder,
             overlay_current,
+            open_capture_result,
+            settings::settings_state,
+            settings::save_settings,
+            settings::pick_journal_folder,
+            settings::list_microphones,
+            settings::test_microphone,
+            settings::test_reminder,
+            settings::restart_settings,
             recording_elapsed
         ])
         .setup(move |app| {
@@ -714,6 +1209,32 @@ fn main() {
                 .focusable(false)
                 .visible(false)
                 .build()?;
+            WebviewWindowBuilder::new(app, "reminder", WebviewUrl::App("reminder.html".into()))
+                .title("Voice Journal Reminders")
+                .inner_size(REMINDER_W, REMINDER_H)
+                .resizable(false)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .focused(false)
+                .focusable(false)
+                .visible(false)
+                .build()?;
+            #[cfg(windows)]
+            WebviewWindowBuilder::new(app, "tray-menu", WebviewUrl::App("tray.html".into()))
+                .title("Voice Journal tray menu")
+                .inner_size(TRAY_MENU_W, TRAY_MENU_H)
+                .resizable(false)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .focused(false)
+                .visible(false)
+                .build()?;
             build_tray(&handle)?;
             for (sc, name) in [(&st.toggle_sc, &st.cfg.toggle_hotkey), (&st.hold_sc, &st.cfg.hold_hotkey)] {
                 if let Some(sc) = sc {
@@ -726,13 +1247,24 @@ fn main() {
             std::thread::Builder::new()
                 .name("transcriber".into())
                 .spawn(move || worker(handle, rx))?;
+            let handle = app.handle().clone();
+            std::thread::Builder::new()
+                .name("reminders".into())
+                .spawn(move || reminder_loop(handle))?;
             refresh(app.handle());
+            if std::fs::remove_file(settings::reopen_marker()).is_ok() {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move { open_view(&handle, "settings"); });
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "tray-menu" && matches!(event, tauri::WindowEvent::Focused(false)) {
+                let _ = window.hide();
+            }
             // Closing the journal hides it; the app keeps running in the tray.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
+                if matches!(window.label(), "main" | "reminder" | "tray-menu") {
                     api.prevent_close();
                     let _ = window.hide();
                 }

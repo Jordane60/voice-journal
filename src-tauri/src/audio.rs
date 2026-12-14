@@ -2,11 +2,37 @@
 //! platform). Audio is mixed to mono and resampled to 16 kHz for Whisper.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use serde::Serialize;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 pub const WHISPER_RATE: u32 = 16_000;
+
+#[derive(Serialize)]
+pub struct Microphone {
+    pub value: String,
+    pub label: String,
+}
+
+pub fn microphones() -> Result<Vec<Microphone>, String> {
+    let host = cpal::default_host();
+    let mut devices = vec![Microphone {
+        value: String::new(),
+        label: host.default_input_device().and_then(|device| device.description().ok())
+            .map(|desc| format!("System default · {}", desc.name()))
+            .unwrap_or_else(|| "System default".into()),
+    }];
+    for device in host.input_devices().map_err(|e| e.to_string())? {
+        if let Ok(desc) = device.description() {
+            devices.push(Microphone {
+                value: device.id().map(|id| id.to_string()).unwrap_or_else(|_| desc.name().to_owned()),
+                label: desc.name().to_owned(),
+            });
+        }
+    }
+    Ok(devices)
+}
 
 enum Cmd {
     Start(Option<String>, Sender<Result<(), String>>),
@@ -94,15 +120,22 @@ fn audio_thread(rx: Receiver<Cmd>, level: Arc<AtomicU32>) {
 fn open(device_name: Option<&str>, level: Arc<AtomicU32>) -> Result<Active, String> {
     let host = cpal::default_host();
     let device = match device_name.filter(|n| !n.trim().is_empty()) {
-        Some(name) => host
-            .input_devices()
-            .map_err(|e| e.to_string())?
-            .find(|d| {
-                d.description()
-                    .map(|desc| desc.name().to_lowercase().contains(&name.to_lowercase()))
-                    .unwrap_or(false)
-            })
-            .ok_or_else(|| format!("Microphone \"{name}\" not found"))?,
+        Some(name) => {
+            if let Ok(id) = name.parse::<cpal::DeviceId>() {
+                host.device_by_id(&id).ok_or("The selected microphone is disconnected.")?
+            } else {
+                // Older config files used partial device names.
+                let devices: Vec<_> = host.input_devices().map_err(|e| e.to_string())?.collect();
+                let name = name.to_lowercase();
+                let name_matches = |d: &cpal::Device, exact| d.description().is_ok_and(|desc| {
+                    let label = desc.name().to_lowercase();
+                    if exact { label == name } else { label.contains(&name) }
+                });
+                devices.iter().find(|d| name_matches(d, true))
+                    .or_else(|| devices.iter().find(|d| name_matches(d, false)))
+                    .cloned().ok_or("The configured microphone was not found.")?
+            }
+        }
         None => host
             .default_input_device()
             .ok_or("No microphone found. Check Windows sound settings.")?,

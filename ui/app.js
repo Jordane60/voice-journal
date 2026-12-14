@@ -16,6 +16,10 @@ let current = null;     // "YYYY-MM-DD"
 let base = "";          // file text as last loaded/saved
 let doc = null;         // {preamble, entries:[{heading, body}]}
 let saveTimer = null;
+let pendingSave = null;
+let editVersion = 0;
+let dayRequest = 0;
+let historyRequest = 0;
 let reloadWanted = false;
 let staleFrom = -1;     // entries from this index arrived but aren't drawn yet
 let dirty = false;      // true only after you actually change something
@@ -39,8 +43,10 @@ function parse(md) {
 function serialize(d) {
   let out = d.preamble;
   if (out && !out.endsWith("\n\n")) out = out.replace(/\n*$/, "\n\n");
-  for (const e of d.entries) out += `## ${e.heading}\n\n${e.body.trim()}\n\n`;
-  return out;
+  for (const e of d.entries) {
+    if (!e.draft || e.body.trim()) out += `## ${e.heading}\n\n${e.body.trim()}\n\n`;
+  }
+  return out.replace(/\r\n?/g, "\n");
 }
 
 function dayTitle(date) {
@@ -62,64 +68,160 @@ function clockNow() {
 
 async function loadDays() {
   const q = els.search.value;
-  days = await invoke("list_days", { query: q });
-  els.days.replaceChildren(
-    ...days.map((d) => {
-      const a = document.createElement("a");
-      a.textContent = d.label;
-      a.dataset.date = d.date;
-      a.className = d.date === current ? "active" : "";
-      a.onclick = () => openDay(d.date);
-      return a;
-    })
-  );
-  const n = days.length;
-  els.count.textContent = q ? `${n} day${n === 1 ? "" : "s"} match` : `${n} day${n === 1 ? "" : "s"}`;
+  const request = ++historyRequest;
+  let results;
+  try {
+    results = await invoke("list_days", { query: q });
+  } catch (error) {
+    if (request === historyRequest) journalStatus(String(error), "error");
+    return false;
+  }
+  if (request !== historyRequest || q !== els.search.value) return false;
+  const searching = q.trim().length > 0;
+  days = results;
+  if (!searching && !days.some((day) => day.date === today())) {
+    days = [{ date: today(), label: "Today", empty: true }, ...days].sort((a, b) => b.date.localeCompare(a.date));
+  }
+  const scroll = els.days.scrollTop;
+  const focusDate = document.activeElement?.dataset.date;
+  const fragment = document.createDocumentFragment();
+  let month = "";
+  let group;
+  for (const day of days) {
+    if (day.date.slice(0, 7) !== month) {
+      month = day.date.slice(0, 7);
+      const heading = document.createElement("h3");
+      heading.textContent = new Date(day.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      group = document.createElement("div");
+      group.className = "history-month";
+      group.append(heading);
+      fragment.append(group);
+    }
+    const a = document.createElement("button");
+    const date = new Date(day.date + "T12:00:00");
+    const number = document.createElement("span");
+    number.className = "history-date";
+    number.textContent = date.getDate();
+    const name = document.createElement("span");
+    name.textContent = ["Today", "Yesterday"].includes(day.label)
+      ? day.label : date.toLocaleDateString(undefined, { weekday: "long" });
+    a.append(number, name);
+    a.dataset.date = day.date;
+    a.setAttribute("aria-label", day.date === today() ? `Today, ${dayTitle(day.date)}` : dayTitle(day.date));
+    a.onclick = () => openDay(day.date);
+    group.append(a);
+  }
+  els.days.replaceChildren(fragment);
+  els.days.scrollTop = scroll;
+  if (focusDate) els.days.querySelector(`[data-date="${focusDate}"]`)?.focus({ preventScroll: true });
+  const n = results.length;
+  els.count.hidden = !searching;
+  els.count.textContent = n ? `${n} matching day${n === 1 ? "" : "s"}` : "No matching days";
+  markActive();
+  return true;
 }
 
 function markActive() {
-  for (const a of els.days.children) a.className = a.dataset.date === current ? "active" : "";
+  for (const a of els.days.querySelectorAll("button[data-date]")) {
+    if (a.dataset.date === current) a.setAttribute("aria-current", "date");
+    else a.removeAttribute("aria-current");
+  }
+  const older = days.find((day) => day.date < current);
+  const newer = days.findLast((day) => day.date > current);
+  $("older-day").disabled = !older;
+  $("newer-day").disabled = !newer;
+  $("older-day").onclick = older ? () => openDay(older.date) : null;
+  $("newer-day").onclick = newer ? () => openDay(newer.date) : null;
 }
 
 // ---------------------------------------------------------------- entries
 
 async function openDay(date, { scrollEnd = false } = {}) {
-  await flushSave();
-  current = date;
-  const r = await invoke("read_day", { date });
-  base = r.text;
-  doc = parse(base);
-  dirty = false;
-  deleted = 0;
-  render({ scrollEnd });
-  markActive();
+  const request = ++dayRequest;
+  if (!await flushSave() || request !== dayRequest) return false;
+  try {
+    const r = await invoke("read_day", { date });
+    if (request !== dayRequest || !await flushSave() || request !== dayRequest) return false;
+    current = date;
+    base = r.text;
+    doc = parse(base);
+    dirty = false;
+    deleted = 0;
+    reloadWanted = false;
+    journalStatus();
+    render({ scrollEnd });
+    if (!scrollEnd) els.entries.scrollTop = 0;
+    markActive();
+    return true;
+  } catch (error) {
+    if (request === dayRequest) journalStatus(String(error), "error");
+    return false;
+  }
 }
 
 function render({ scrollEnd = false, freshFrom = -1 } = {}) {
   staleFrom = -1;
-  els.title.textContent = current ? dayTitle(current) : "Journal";
+  if (current) {
+    const date = new Date(current + "T12:00:00");
+    $("day-context").textContent = current === today() ? "Today" : date.toLocaleDateString(undefined, { weekday: "long" });
+    els.title.textContent = date.toLocaleDateString(undefined, {
+      month: "long", day: "numeric", ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {})
+    });
+  }
+  els.write.textContent = current && current !== today() ? "+ Write today" : "+ Write entry";
   const frag = document.createDocumentFragment();
   const pre = (doc?.preamble || "").replace(/^# .*\n?/, "").trim();
+  updateEntryCount();
   if (pre) {
     const p = document.createElement("div");
     p.className = "preamble";
     p.textContent = pre;
     frag.append(p);
   }
-  (doc?.entries || []).forEach((e, i) => frag.append(card(e, i, i >= freshFrom && freshFrom >= 0)));
+  (doc?.entries || []).forEach((e, i) => frag.append(card(e, i >= freshFrom && freshFrom >= 0)));
   els.entries.replaceChildren(frag);
   els.empty.hidden = !!(doc && doc.entries.length) || !!pre;
   highlight();
   if (scrollEnd) els.entries.scrollTop = els.entries.scrollHeight;
 }
 
-function card(e, i, fresh) {
+function updateEntryCount() {
+  const count = doc?.entries.filter((entry) => !entry.draft).length || 0;
+  $("entry-count").textContent = `${count} ${count === 1 ? "entry" : "entries"}`;
+}
+
+function card(e, fresh) {
   const div = document.createElement("article");
   div.className = "entry" + (fresh ? " fresh" : "");
   const meta = document.createElement("div");
   meta.className = "meta";
-  const h = document.createElement("span");
-  h.textContent = e.heading;
+  const h = document.createElement("div");
+  h.className = "entry-details";
+  const [time, ...metadata] = e.heading.split(" · ");
+  const stamp = document.createElement("span");
+  stamp.className = "entry-time";
+  stamp.textContent = time;
+  h.append(stamp);
+  for (const item of metadata) {
+    const label = document.createElement("span");
+    label.className = "entry-chip";
+    label.textContent = item;
+    h.append(label);
+  }
+  const actions = document.createElement("div");
+  actions.className = "entry-actions";
+  const copy = document.createElement("button");
+  copy.textContent = "Copy";
+  copy.disabled = !e.body.trim();
+  copy.setAttribute("aria-label", `Copy entry at ${time}`);
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(e.body);
+      journalStatus("Entry copied", "saved");
+    } catch (error) {
+      journalStatus(String(error), "error");
+    }
+  };
   const del = document.createElement("button");
   del.className = "del";
   del.textContent = "Delete";
@@ -130,27 +232,45 @@ function card(e, i, fresh) {
       setTimeout(() => { del.classList.remove("confirm"); del.textContent = "Delete"; }, 3000);
       return;
     }
-    doc.entries.splice(i, 1);
-    deleted += 1;
-    dirty = true;
+    const index = doc.entries.indexOf(e);
+    if (index < 0) return;
+    doc.entries.splice(index, 1);
+    if (!e.draft) {
+      deleted += 1;
+      setDirty();
+      scheduleSave(0);
+    }
     render();
-    scheduleSave(0);
   };
-  meta.append(h, del);
+  actions.append(copy, del);
+  meta.append(h, actions);
   const body = document.createElement("div");
   body.className = "body";
   body.contentEditable = "plaintext-only";
+  body.setAttribute("role", "textbox");
+  body.setAttribute("aria-label", `Journal entry at ${e.heading}`);
+  body.setAttribute("aria-multiline", "true");
   body.spellcheck = true;
+  body.dataset.placeholder = "Write something…";
   body.textContent = e.body;
   body.oninput = () => {
     const text = body.innerText;
-    if (text.trim() === doc.entries[i].body.trim()) return; // nothing really changed
-    doc.entries[i].body = text;
-    dirty = true;
+    if (text.trim() === e.body.trim()) return;
+    if (!doc.entries.includes(e)) return;
+    e.body = text;
+    if (text.trim()) e.draft = false;
+    copy.disabled = !text.trim();
+    updateEntryCount();
+    setDirty();
     scheduleSave();
   };
   body.onblur = async () => {
-    await flushSave();
+    if (e.draft && !e.body.trim() && doc.entries.includes(e)) {
+      doc.entries.splice(doc.entries.indexOf(e), 1);
+      div.remove();
+      if (!doc.entries.length && !doc.preamble.replace(/^# .*\n?/, "").trim()) els.empty.hidden = false;
+    }
+    if (!await flushSave()) return;
     if (staleFrom >= 0 && !editing()) {
       const from = staleFrom;
       staleFrom = -1;
@@ -168,60 +288,95 @@ function editing() {
 
 // ---------------------------------------------------------------- saving
 
+function journalStatus(message = "", state = "normal", canReload = false) {
+  $("journal-feedback").hidden = !message;
+  $("journal-feedback").dataset.state = state;
+  $("journal-status").textContent = message;
+  $("reload-day").hidden = !canReload;
+}
+
+function setDirty() {
+  dirty = true;
+  editVersion++;
+}
+
 function scheduleSave(delay = 800) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, delay);
-  els.status.textContent = "Editing...";
+  saveTimer = setTimeout(flushSave, delay);
+  journalStatus("Unsaved changes");
 }
 
 async function flushSave() {
-  if (saveTimer) {
+  for (;;) {
     clearTimeout(saveTimer);
-    await save();
+    saveTimer = null;
+    if (!dirty && !pendingSave) return true;
+    if (!pendingSave) pendingSave = save().finally(() => { pendingSave = null; });
+    if (!await pendingSave) return false;
   }
 }
 
 async function save() {
-  saveTimer = null;
-  // Only ever write after a real edit, delete or typed entry.
-  if (!current || !doc || !dirty) { showStatus(); return; }
   const text = serialize(doc);
+  const version = editVersion;
+  const removed = deleted;
+  const sentCount = parse(text).entries.length;
+  journalStatus("Saving…");
   try {
     const r = await invoke("save_day", { date: current, text, base, deleted });
-    dirty = false;
-    deleted = 0;
+    dirty = editVersion !== version;
+    deleted -= removed;
     base = r.text;
     if (r.text !== text) {
-      // A new capture arrived while you were editing; it was kept.
       const before = doc.entries.length;
-      doc = parse(r.text);
-      if (editing()) staleFrom = staleFrom < 0 ? before : staleFrom;
+      // The backend returns the saved snapshot plus captures appended while we were editing.
+      doc.entries.push(...parse(r.text).entries.slice(sentCount));
+      updateEntryCount();
+      if (editing()) staleFrom = staleFrom < 0 ? before : Math.min(staleFrom, before);
       else render({ freshFrom: before });
     }
-    els.status.textContent = "Saved";
-    setTimeout(showStatus, 1500);
+    journalStatus(dirty ? "Unsaved changes" : "Saved", dirty ? "normal" : "saved");
     loadDays();
+    return true;
   } catch (err) {
-    // The file is left untouched; reload it so what you see matches the disk.
-    els.status.textContent = String(err);
-    dirty = false;
-    deleted = 0;
-    const r = await invoke("read_day", { date: current });
-    base = r.text;
-    doc = parse(base);
-    if (!editing()) render();
+    journalStatus(String(err), "error", true);
+    return false;
   }
 }
+
+$("reload-day").onclick = async () => {
+  if (pendingSave || !window.confirm("Reload this day and discard unsaved changes?")) return;
+  try {
+    const r = await invoke("read_day", { date: current });
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    dirty = false;
+    deleted = 0;
+    base = r.text;
+    doc = parse(base);
+    reloadWanted = false;
+    journalStatus("Reloaded", "saved");
+    render();
+  } catch (error) {
+    journalStatus(String(error), "error", true);
+  }
+};
 
 async function reloadFromDisk() {
   reloadWanted = false;
   if (!current) return;
+  const date = current;
   const before = doc ? doc.entries.length : 0;
-  const r = await invoke("read_day", { date: current });
-  if (r.text === base || dirty) return;
-  base = r.text;
-  doc = parse(base);
-  render({ scrollEnd: true, freshFrom: before });
+  try {
+    const r = await invoke("read_day", { date });
+    if (current !== date || r.text === base || dirty || pendingSave) return;
+    if (editing()) { reloadWanted = true; return; }
+    base = r.text;
+    doc = parse(base);
+    render({ scrollEnd: true, freshFrom: before });
+  } catch (error) {
+    if (current === date) journalStatus(String(error), "error");
+  }
 }
 
 // ---------------------------------------------------------------- search
@@ -252,7 +407,7 @@ let searchTimer = null;
 els.search.oninput = () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(async () => {
-    await loadDays();
+    if (!await loadDays()) return;
     if (els.search.value && days.length && !days.some((d) => d.date === current)) {
       await openDay(days[0].date);
     }
@@ -260,31 +415,49 @@ els.search.oninput = () => {
   }, 200);
 };
 
+$("jump-today").onclick = async () => {
+  clearTimeout(searchTimer);
+  els.search.value = "";
+  await loadDays();
+  await openDay(today());
+  els.days.querySelector('[aria-current="date"]')?.scrollIntoView({ block: "nearest" });
+};
+
 // ---------------------------------------------------------------- status
 
 function showStatus(s = lastStatus) {
   lastStatus = s;
-  els.record.textContent = s.recording ? "■ Stop dictation" : "● Start dictation";
-  els.record.classList.toggle("recording", s.recording);
-  if (saveTimer) return;
-  if (s.recording) els.status.textContent = "Recording...";
+  $("record-label").textContent = s.recording ? "Stop" : "Dictate";
+  const shortcut = $("record-key");
+  shortcut.hidden = !s.toggle_hotkey;
+  shortcut.textContent = s.toggle_hotkey || "";
+  els.record.title = [s.recording ? "Stop dictation" : "Start dictation", s.toggle_hotkey].filter(Boolean).join(" · ");
+  els.record.classList.toggle("recording", Boolean(s.recording));
+  els.record.disabled = Boolean(s.testing_mic);
+  els.status.dataset.state = s.recording ? "recording" : s.testing_mic || s.pending || s.model ? "busy" : "ready";
+  if (s.testing_mic) els.status.textContent = "Testing microphone…";
+  else if (s.recording) els.status.textContent = "Recording...";
   else if (s.pending) els.status.textContent = "Transcribing...";
-  else els.status.textContent = s.model || "";
+  else els.status.textContent = s.model || "Ready to record";
+  els.status.title = els.status.textContent;
 }
 
 els.record.onclick = () => invoke("toggle_recording");
 els.folder.onclick = () => invoke("open_folder");
 els.write.onclick = async () => {
-  if (current !== today()) await openDay(today());
+  if ((!doc || current !== today()) && !await openDay(today())) return;
   if (!doc.preamble.trim()) doc.preamble = `# ${dayTitle(current)}\n\n`;
-  doc.entries.push({ heading: `${clockNow()} · typed`, body: "" });
-  dirty = true;
+  doc.entries.push({ heading: `${clockNow()} · typed`, body: "", draft: true });
   render({ scrollEnd: true });
   const bodies = els.entries.querySelectorAll(".body");
   bodies[bodies.length - 1]?.focus();
 };
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); els.search.focus(); }
+  if (e.ctrlKey && !e.altKey && !document.querySelector("dialog[open]") && e.key.toLowerCase() === "f") {
+    e.preventDefault();
+    $("journal-nav").click();
+    els.search.focus();
+  }
   if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave(); }
 });
 
@@ -292,13 +465,13 @@ listen("status", (e) => showStatus(e.payload));
 listen("journal-changed", async (e) => {
   const date = e.payload;
   await loadDays();
-  if (current !== date && current === null) return openDay(date, { scrollEnd: true });
+  if (current === null) return openDay(date, { scrollEnd: true });
   if (current !== date) {
     // First capture of a new day: follow it if you were looking at yesterday's.
     if (date === today() && !editing()) openDay(date, { scrollEnd: true });
     return;
   }
-  if (editing() || saveTimer) reloadWanted = true;
+  if (editing() || dirty || pendingSave) reloadWanted = true;
   else reloadFromDisk();
 });
 
@@ -309,7 +482,8 @@ listen("journal-changed", async (e) => {
   if (s.toggle_hotkey) $("hk-toggle").textContent = s.toggle_hotkey;
   if (s.hold_hotkey) $("hk-hold").textContent = s.hold_hotkey;
   showStatus(s);
-  await loadDays();
-  const start = days.find((d) => d.date === today()) ? today() : days[0]?.date || today();
-  await openDay(start, { scrollEnd: true });
+  if (await loadDays()) {
+    const initial = days.find((day) => day.date === today() && !day.empty) || days.find((day) => !day.empty);
+    await openDay(initial?.date || today(), { scrollEnd: true });
+  }
 })();

@@ -3,6 +3,14 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Controls {
+    pub journal_folder: String,
+    pub microphone: Option<String>,
+    pub toggle_hotkey: String,
+    pub hold_hotkey: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -71,6 +79,24 @@ pub fn exe_dir() -> PathBuf {
 }
 
 impl Config {
+    pub fn controls(&self) -> Controls {
+        Controls {
+            journal_folder: self.journal_folder.clone(),
+            microphone: self.microphone.clone(),
+            toggle_hotkey: self.toggle_hotkey.clone(),
+            hold_hotkey: self.hold_hotkey.clone(),
+        }
+    }
+
+    pub fn saved_controls(&self) -> Result<Controls, String> {
+        match std::fs::read(config_path()) {
+            Ok(bytes) => serde_json::from_slice::<Config>(&bytes)
+                .map(|cfg| cfg.controls()).map_err(|e| e.to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(self.controls()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
     /// Loads the config, keeping unknown keys from older versions, and writes it
     /// back so new settings show up in the file.
     pub fn load() -> Self {
@@ -107,6 +133,27 @@ impl Config {
             Some(f) if !f.trim().is_empty() => PathBuf::from(expand_env(f)),
             _ => exe_dir().join("models"),
         }
+    }
+}
+
+impl Controls {
+    pub fn save(&self) -> anyhow::Result<()> {
+        let folder = PathBuf::from(expand_env(&self.journal_folder));
+        anyhow::ensure!(folder.is_absolute() && folder.is_dir(), "Choose an existing journal folder.");
+        let path = config_path();
+        let mut raw: serde_json::Map<String, serde_json::Value> = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
+            Err(e) => return Err(e.into()),
+        };
+        if let serde_json::Value::Object(values) = serde_json::to_value(self)? {
+            raw.extend(values);
+        }
+        std::fs::create_dir_all(config_dir())?;
+        let temp = path.with_extension("json.tmp");
+        std::fs::write(&temp, serde_json::to_vec_pretty(&raw)?)?;
+        std::fs::rename(temp, path)?;
+        Ok(())
     }
 }
 

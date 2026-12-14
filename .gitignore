@@ -11,3 +11,5 @@ src-tauri/gen/
 # Local data never committed
 models/
 *.bin
+.voice-journal-tasks.json
+.voice-journal-tasks.tmp

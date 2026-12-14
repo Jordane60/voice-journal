@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 150">
+  <defs>
+    <linearGradient id="fade"><stop stop-color="#19231f"/><stop offset=".55" stop-color="#19231f" stop-opacity="0"/></linearGradient>
+    <path id="pine" d="M0 0l-4 14 2-1-5 11 4-2-7 13 6-2-8 13 6-2-9 16 14-4v9h2v-9l13 4-8-16 6 2-8-13 6 2-7-13 4 2-5-11 2 1Z"/>
+    <g id="grove">
+      <use xlink:href="#pine" transform="translate(0 23) scale(.7)"/>
+      <use xlink:href="#pine" x="13"/>
+      <use xlink:href="#pine" transform="translate(26 31) scale(.53)"/>
+      <use xlink:href="#pine" transform="translate(35 15) scale(.8)"/>
+    </g>
+  </defs>
+  <g id="sun">
+    <circle fill="#ffdf89" opacity=".14" cx="381" cy="65" r="45"/>
+    <circle fill="#ffe999" opacity=".21" cx="381" cy="65" r="34"/>
+    <circle fill="#fff0ba" cx="381" cy="65" r="26"/>
+  </g>
+  <g id="clouds" fill="#fff0cc" opacity=".34">
+    <path d="M234 44q16-4 29-2 11-5 27 0l25 2Z"/>
+    <path d="M409 34q15-3 22-2 12-4 26 0l35 2Z"/>
+    <path d="M426 39q23-3 45 0Z"/>
+  </g>
+  <g id="moon">
+    <circle cx="413" cy="46" r="34" fill="#cdeaff" opacity=".07"/>
+    <circle cx="413" cy="46" r="25" fill="#cdeaff" opacity=".1"/>
+    <path fill="#fff5cf" d="M419 28a19 19 0 1 0 12 25 17 17 0 0 1-12-25Z"/>
+  </g>
+  <g id="stars" fill="#fff9dd">
+    <path d="M297 24l1 4 4 1-4 1-1 4-1-4-4-1 4-1ZM469 22l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
+    <circle cx="249" cy="34" r="1.1"/><circle cx="277" cy="16" r=".9"/>
+    <circle cx="330" cy="38" r="1.3"/><circle cx="353" cy="19" r=".9"/>
+    <circle cx="374" cy="55" r="1"/><circle cx="386" cy="30" r=".8"/>
+    <circle cx="432" cy="15" r="1.3"/><circle cx="448" cy="42" r=".9"/>
+    <circle cx="492" cy="32" r="1"/><circle cx="522" cy="21" r="1.2"/>
+    <circle cx="565" cy="30" r="1"/><circle cx="317" cy="50" r=".8"/>
+    <circle cx="340" cy="56" r="1"/><circle cx="369" cy="34" r=".8"/>
+  </g>
+  <g id="ridges">
+  <path fill="var(--far)" d="M125 95l91-37 25 7 37-15 29 18 14-3 26 11 34 4 36-12 14 4 50-20 64 33 55 9v56H125Z"/>
+  <path fill="var(--middle)" d="M80 90l120-41 58 26 16-2 44 14 41 6 43-11 28-3 77-35 93 32v74H80Z"/>
+  <path fill="var(--near)" d="M100 60l100 11 88 27 35 5 74-7 64-20 33-6 45-15 61-5v100H100Z"/>
+  <g fill="#fff0d1" opacity="var(--mist)">
+    <path d="M220 88Q311 87 331 98T466 85Q385 112 250 94Z"/>
+    <path d="M325 112Q447 95 516 84L391 111Z"/>
+  </g>
+  <path fill="var(--forest)" d="M0 80l160-17 113 35 82 20 70-19 66-9 109-20v80H0Z"/>
+  <g fill="var(--forest)" transform="translate(409 88) scale(.24)">
+    <use xlink:href="#grove" x="0" y="0"/><use xlink:href="#grove" x="45" y="-9"/><use xlink:href="#grove" x="90" y="-18"/><use xlink:href="#grove" x="135" y="-12"/><use xlink:href="#grove" x="180" y="-21"/><use xlink:href="#grove" x="225" y="-30"/><use xlink:href="#grove" x="270" y="-24"/><use xlink:href="#grove" x="315" y="-33"/><use xlink:href="#grove" x="360" y="-42"/><use xlink:href="#grove" x="405" y="-36"/><use xlink:href="#grove" x="450" y="-45"/><use xlink:href="#grove" x="495" y="-54"/><use xlink:href="#grove" x="540" y="-48"/><use xlink:href="#grove" x="585" y="-57"/><use xlink:href="#grove" x="630" y="-66"/><use xlink:href="#grove" x="675" y="-60"/><use xlink:href="#grove" x="720" y="-69"/><use xlink:href="#grove" x="765" y="-78"/>
+  </g>
+  <path fill="var(--pines)" d="M0 89Q180 49 345 143Q455 126 600 86v64H0Z"/>
+  <g fill="var(--pines)">
+    <use xlink:href="#grove" transform="translate(201 73) scale(0.7)"/>
+    <use xlink:href="#grove" transform="translate(253 95) scale(0.48)"/>
+    <use xlink:href="#grove" transform="translate(441 106) scale(0.47)"/>
+    <use xlink:href="#grove" transform="translate(466 88) scale(0.7)"/>
+    <use xlink:href="#grove" transform="translate(500 57) scale(1.1)"/>
+    <use xlink:href="#grove" transform="translate(546 19) scale(1.6)"/>
+    <use xlink:href="#grove" transform="translate(592 40) scale(1.2)"/>
+  </g>
+  </g>
+  <path id="birds" stroke="#303f38" fill="none" stroke-width="1.6" stroke-linecap="round" d="M307 32q6 0 9 5 2-5 8-6m-34 12q4 0 6 3 1-3 5-4m26-20q3 0 5 3 1-3 5-4"/>
+  <path id="shade" fill="url(#fade)" d="M0 0h600v150H0z"/>
+</svg>

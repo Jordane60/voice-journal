@@ -18,12 +18,13 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-chrono = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
 cpal = "0.18"
 whisper-rs = { version = "0.16", features = ["log_backend"] }
 log = "0.4"
 ureq = "3"
 anyhow = "1"
+tauri-plugin-dialog = "2"
 
 [features]
 default = ["vulkan"]

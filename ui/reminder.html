@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Journal Reminders</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="reminder-window">
+  <article class="reminder-card" aria-label="Voice Journal reminder">
+    <header class="reminder-header">
+      <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Voice Journal</span>
+      <button id="dismiss-reminders" class="icon-button" aria-label="Dismiss reminders">×</button>
+    </header>
+    <div class="reminder-content">
+      <p id="reminder-title" aria-live="polite"></p>
+      <p id="reminder-detail" class="muted"></p>
+      <p id="reminder-error" class="error" role="alert" hidden></p>
+    </div>
+    <footer class="reminder-actions">
+      <button id="open-tasks" class="text-button">Open Today</button>
+      <button id="snooze-reminder" disabled>Snooze 10m</button>
+      <button id="complete-reminder" class="primary" disabled>Done</button>
+    </footer>
+  </article>
+  <script src="reminder.js"></script>
+</body>
+</html>

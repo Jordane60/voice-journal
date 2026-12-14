@@ -1,0 +1,410 @@
+const taskDialog = $("task-dialog");
+const taskForm = $("task-form");
+const taskName = $("task-name");
+const taskDue = $("task-due");
+const taskRepeat = $("task-repeat");
+const taskList = $("task-list");
+
+let tasks = [];
+let changes = [];
+let taskRequest = 0;
+let recentRequest = 0;
+let recentEntries = [];
+let activeView = "today";
+let showCompleted = false;
+let editingTask = null;
+let initialDue = "";
+
+function setView(view) {
+  if (activeView === "settings" && view !== "settings") leaveSettings();
+  activeView = view;
+  for (const name of ["today", "journal", "tasks", "review", "settings"]) {
+    $(`${name === "tasks" ? "task" : name}-view`).hidden = name !== view;
+    const button = $(`${name}-nav`);
+    if (name === view) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  taskError();
+  if (view === "today") refreshRecent();
+  if (view === "settings") return loadSettings();
+  if (view !== "journal") return refreshTasks();
+}
+
+function taskError(message = "") {
+  $("task-error").hidden = !message;
+  $("task-error").textContent = message;
+}
+
+async function refreshTasks() {
+  const request = ++taskRequest;
+  try {
+    const workspace = await invoke("task_workspace");
+    if (request === taskRequest) {
+      tasks = workspace.tasks;
+      changes = workspace.changes;
+      renderTasks();
+      renderToday(true);
+      renderRecent();
+      renderReview();
+    }
+  } catch (error) {
+    if (request === taskRequest) taskError(String(error));
+  }
+}
+
+async function openSource(entry, date = entry?.date) {
+  setView("journal");
+  if (!await openDay(date)) return;
+  if (!entry) return;
+  const indexed = Number.isInteger(entry.index) && doc.entries[entry.index]?.heading === entry.heading ? entry.index : -1;
+  const i = entry.transcript === undefined ? indexed
+    : doc.entries.findIndex((item) => item.heading === entry.heading && item.body.trim() === entry.transcript.trim());
+  const fallback = doc.entries.findIndex((item) => item.heading === entry.heading);
+  const card = els.entries.querySelectorAll(".entry")[i >= 0 ? i : fallback];
+  if (card) {
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "center" });
+  }
+}
+
+async function openTask(id) {
+  await setView("tasks");
+  const task = tasks.find((item) => item.id === id);
+  if (!task) {
+    taskError("That task is no longer available.");
+    return;
+  }
+  showCompleted = task.completed;
+  renderTasks();
+  const row = taskList.querySelector(`[data-task-id="${id}"]`);
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: "center" });
+}
+
+function makeButton(text, action, className = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.onclick = action;
+  button.className = className;
+  return button;
+}
+
+async function changeTask(button, command, args) {
+  button.disabled = true;
+  taskError();
+  try {
+    await invoke(command, args);
+    // The task row can disappear on tasks-changed before the command resolves.
+    // Use the persistent Tasks icon for confirmation.
+    if (command === "complete_task" && args.completed) {
+      const icon = $("tasks-nav").querySelector(".glyph");
+      icon.classList.add("task-saved");
+      setTimeout(() => icon.classList.remove("task-saved"), 430);
+    }
+    await refreshTasks();
+  } catch (error) {
+    taskError(String(error));
+    button.disabled = false;
+  }
+}
+
+function taskRow(task, fromToday = false) {
+  const row = document.createElement("li");
+  row.className = task.completed ? "task-row completed" : "task-row";
+  row.dataset.taskId = task.id;
+  row.tabIndex = -1;
+  const check = makeButton(task.completed ? "✓" : "", () =>
+    changeTask(check, "complete_task", { id: task.id, completed: !task.completed }), "task-check");
+  check.setAttribute("role", "checkbox");
+  check.setAttribute("aria-checked", String(task.completed));
+  check.setAttribute("aria-label", `${task.completed ? "Reopen" : "Complete"} ${task.title}`);
+
+  const content = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "task-name";
+  title.textContent = task.title;
+  content.append(title);
+  const meta = document.createElement("div");
+  meta.className = "task-meta";
+  if (task.due) {
+    const due = new Date(task.due);
+    const overdue = !task.completed && due.valueOf() <= Date.now();
+    const time = document.createElement("time");
+    time.dateTime = task.due;
+    time.textContent = `${overdue ? "Overdue · " : ""}${due.toLocaleString(undefined, {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    })}`;
+    if (overdue) time.className = "overdue";
+    meta.append(time);
+  }
+  if (task.repeat) {
+    const repeat = document.createElement("span");
+    repeat.textContent = task.repeat === "daily" ? "Repeats daily" : "Repeats weekly";
+    meta.append(repeat);
+  }
+  if (task.source || task.entry) {
+    meta.append(makeButton(task.entry ? "View capture ↗" : "View entry day ↗",
+      () => openSource(task.entry, task.entry?.date || task.source), "text-button"));
+  }
+  if (meta.childNodes.length) content.append(meta);
+
+  const actions = document.createElement("div");
+  actions.className = "task-actions";
+  const remove = makeButton("Delete", () => {
+    if (remove.dataset.confirm) {
+      changeTask(remove, "remove_task", { id: task.id });
+      return;
+    }
+    remove.dataset.confirm = "true";
+    remove.textContent = "Confirm delete";
+    setTimeout(() => {
+      remove.textContent = "Delete";
+      delete remove.dataset.confirm;
+    }, 3000);
+  }, "text-button");
+  if (fromToday && task.due && Date.parse(task.due) <= Date.now()) {
+    const snooze = makeButton("Snooze", () => changeTask(snooze, "snooze_task", { id: task.id }), "text-button");
+    snooze.title = "Snooze for 10 minutes";
+    actions.append(snooze);
+  }
+  actions.append(makeButton("Edit", () => editTask(task), "text-button"));
+  if (!fromToday) actions.append(remove);
+  row.append(check, content, actions);
+  return row;
+}
+
+function renderTasks() {
+  const openCount = tasks.filter((task) => !task.completed).length;
+  const scheduled = tasks.filter((task) => !task.completed && task.due).length;
+  $("tasks-count").hidden = openCount === 0;
+  $("tasks-count").textContent = openCount;
+  $("task-summary").textContent = `${openCount} open · ${scheduled} with reminders`;
+  $("completed-filter").setAttribute("aria-pressed", String(showCompleted));
+  $("open-filter").setAttribute("aria-pressed", String(!showCompleted));
+
+  const visible = tasks.filter((task) => task.completed === showCompleted).sort(byDue);
+  taskList.replaceChildren(...visible.map((task) => taskRow(task)));
+  $("task-empty").hidden = visible.length > 0;
+  $("task-empty-title").textContent = showCompleted ? "No completed tasks" : "No open tasks";
+  $("task-examples").hidden = showCompleted;
+}
+
+const dueTime = (task) => task.due ? Date.parse(task.due) : Infinity;
+const byDue = (a, b) => dueTime(a) - dueTime(b) || b.id - a.id;
+
+let todayKey = "";
+
+function renderToday(force = false) {
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const open = tasks.filter((task) => !task.completed).sort(byDue);
+  const overdue = open.filter((task) => dueTime(task) <= now);
+  const todayTasks = open.filter((task) => dueTime(task) > now && dueTime(task) < tomorrow);
+  const day = today();
+  const key = JSON.stringify([day, overdue.map((task) => task.id), todayTasks.map((task) => task.id)]);
+  if (!force && todayKey === key) return;
+  todayKey = key;
+  $("today-date").textContent = dayTitle(day);
+  $("overdue-list").replaceChildren(...overdue.map((task) => taskRow(task, true)));
+  $("today-list").replaceChildren(...todayTasks.map((task) => taskRow(task, true)));
+  $("overdue-empty").hidden = overdue.length > 0;
+  $("today-empty").hidden = todayTasks.length > 0;
+  $("overdue-count").hidden = overdue.length === 0;
+  $("overdue-count").textContent = overdue.length;
+  $("upcoming-count").hidden = todayTasks.length === 0;
+  $("upcoming-count").textContent = todayTasks.length;
+}
+
+async function refreshRecent() {
+  const request = ++recentRequest;
+  try {
+    const recent = await invoke("recent_days");
+    if (request !== recentRequest) return;
+    recentEntries = recent.flatMap((day) => parse(day.text).entries.reverse().map((entry) => ({
+      date: day.date, heading: entry.heading, transcript: entry.body
+    }))).filter((entry) => entry.transcript).slice(0, 6);
+    renderRecent();
+  } catch (error) {
+    if (request === recentRequest && activeView === "today") taskError(String(error));
+  }
+}
+
+function renderRecent() {
+  $("recent-list").replaceChildren(...recentEntries.map((entry) => {
+    const row = document.createElement("li");
+    row.className = "recent-row";
+    const button = makeButton(entry.transcript, () => openSource(entry), "recent-capture");
+    const meta = document.createElement("div");
+    meta.className = "task-meta";
+    const linked = tasks.filter((task) => task.entry?.date === entry.date &&
+      task.entry.heading === entry.heading && task.entry.transcript === entry.transcript);
+    const pendingChange = changes.some((change) => change.entry.date === entry.date &&
+      change.entry.heading === entry.heading && change.entry.transcript === entry.transcript);
+    const statuses = [];
+    if (linked.length) statuses.push(`${linked.length} task${linked.length === 1 ? "" : "s"}`);
+    if (linked.some((task) => task.needs_review) || pendingChange) statuses.push("Needs review");
+    meta.textContent = [entry.date === today() ? "Today" : dayTitle(entry.date), entry.heading].join(" · ");
+    for (const status of statuses) {
+      const chip = document.createElement("span");
+      chip.className = "capture-chip";
+      chip.textContent = status;
+      meta.append(chip);
+    }
+    row.append(meta, button);
+    return row;
+  }));
+  $("recent-empty").hidden = recentEntries.length > 0;
+}
+
+function reviewCard(title, transcript, entry) {
+  const row = document.createElement("li");
+  row.className = "review-row";
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const quote = document.createElement("blockquote");
+  quote.textContent = transcript;
+  row.append(heading, quote);
+  if (entry) row.append(makeButton("View capture ↗", () => openSource(entry), "text-button"));
+  return row;
+}
+
+function changeReviewRow(change) {
+  const row = reviewCard(`Reschedule: ${change.query}`, change.entry.transcript, change.entry);
+  const fields = document.createElement("div");
+  fields.className = "review-fields";
+  const field = (label, input) => {
+    const element = document.createElement("label");
+    element.append(label, input);
+    return element;
+  };
+  const select = document.createElement("select");
+  select.add(new Option("Choose a task", ""));
+  for (const task of tasks.filter((item) => !item.completed)) {
+    select.add(new Option(task.title, task.id));
+  }
+  select.value = change.target ?? "";
+  const due = document.createElement("input");
+  due.type = "datetime-local";
+  const proposed = dateTimeInput(change.due);
+  due.value = proposed;
+  fields.append(field("Task", select), field("New reminder time", due));
+  const actions = document.createElement("div");
+  actions.className = "review-actions";
+  const confirm = makeButton("Confirm change", () => changeTask(confirm, "resolve_change", {
+    id: change.id, target: Number(select.value),
+    due: due.value === proposed ? change.due : due.value
+  }), "primary");
+  const sync = () => { confirm.disabled = !select.value || !due.value; };
+  select.onchange = () => { due.value = Number(select.value) === change.target ? proposed : ""; sync(); };
+  due.oninput = sync;
+  const dismiss = makeButton("Discard request", () => changeTask(dismiss, "resolve_change", {
+    id: change.id, target: null, due: null
+  }), "text-button");
+  sync();
+  actions.append(dismiss, confirm);
+  row.append(fields, actions);
+  return row;
+}
+
+function renderReview() {
+  const needsTime = tasks.filter((task) => !task.completed && task.needs_review);
+  const count = needsTime.length + changes.length;
+  $("review-count").hidden = count === 0;
+  $("review-count").textContent = count;
+  $("today-review").hidden = count === 0;
+  $("today-review-label").textContent = `${count} ${count === 1 ? "capture needs" : "items need"} review`;
+  $("review-empty").hidden = count > 0;
+  const rows = needsTime.map((task) => {
+    const row = reviewCard(task.title, task.entry?.transcript || task.title, task.entry);
+    const actions = document.createElement("div");
+    actions.className = "review-actions";
+    const keep = makeButton("Keep without reminder", () => changeTask(keep, "save_task", {
+      id: task.id, title: task.title, due: null, repeat: null
+    }), "text-button");
+    actions.append(keep, makeButton("Set reminder time", () => editTask(task), "primary"));
+    row.append(actions);
+    return row;
+  });
+  $("review-list").replaceChildren(...rows, ...changes.map(changeReviewRow));
+}
+
+function dateTimeInput(due) {
+  if (!due) return "";
+  const date = new Date(due);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function editTask(task = null) {
+  editingTask = task;
+  $("task-dialog-title").textContent = task ? "Edit task" : "New task";
+  $("task-form-error").hidden = true;
+  taskName.value = task?.title || "";
+  initialDue = dateTimeInput(task?.due);
+  taskDue.value = initialDue;
+  taskRepeat.value = task?.repeat || "";
+  taskRepeat.disabled = !initialDue;
+  taskDialog.showModal();
+}
+
+taskForm.onsubmit = async (event) => {
+  event.preventDefault();
+  const save = $("save-task");
+  save.disabled = true;
+  $("cancel-task").disabled = true;
+  const due = taskDue.value === initialDue ? editingTask?.due : taskDue.value;
+  try {
+    await invoke("save_task", {
+      id: editingTask?.id ?? null, title: taskName.value, due: due || null, repeat: due ? taskRepeat.value || null : null
+    });
+    if (!editingTask) showCompleted = false;
+    taskDialog.close();
+    taskError();
+    await refreshTasks();
+  } catch (error) {
+    $("task-form-error").textContent = String(error);
+    $("task-form-error").hidden = false;
+  } finally {
+    save.disabled = false;
+    $("cancel-task").disabled = false;
+  }
+};
+
+$("see-journal").onclick = () => setView("journal");
+$("journal-nav").onclick = () => setView("journal");
+$("tasks-nav").onclick = () => setView("tasks");
+$("today-nav").onclick = () => setView("today");
+$("review-nav").onclick = () => setView("review");
+$("settings-nav").onclick = () => setView("settings");
+$("today-open-review").onclick = () => setView("review");
+$("today-task").onclick = () => editTask();
+$("new-task").onclick = () => editTask();
+$("clear-reminder").onclick = () => { taskDue.value = ""; taskRepeat.disabled = true; taskRepeat.value = ""; };
+taskDue.oninput = () => { taskRepeat.disabled = !taskDue.value; };
+$("cancel-task").onclick = () => taskDialog.close();
+$("open-filter").onclick = () => { showCompleted = false; renderTasks(); };
+$("completed-filter").onclick = () => { showCompleted = true; renderTasks(); };
+taskDialog.oncancel = (event) => {
+  if ($("save-task").disabled) event.preventDefault();
+};
+
+async function checkTasksRequest() {
+  const destination = await invoke("take_workspace_view");
+  if (!destination) return;
+  if (destination.kind === "entry") await openSource(destination.value);
+  else if (destination.kind === "task") await openTask(destination.value);
+  else await setView(destination.value);
+}
+
+(async () => {
+  await listen("tasks-changed", refreshTasks);
+  await listen("workspace-view", checkTasksRequest);
+  await listen("journal-changed", () => { if (activeView === "today") refreshRecent(); });
+  await checkTasksRequest();
+  await refreshTasks();
+  await refreshRecent();
+  // Clock-based sections need to roll over even if no data changed.
+  setInterval(() => { if (activeView === "today") renderToday(); }, 30_000);
+})();

@@ -1,33 +1,261 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Voice Journal</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Journal</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<aside>
-  <input id="search" type="search" placeholder="Search entries" autocomplete="off" spellcheck="false">
-  <div id="count" class="muted"></div>
-  <nav id="days"></nav>
-</aside>
-<main>
-  <header>
-    <div>
-      <h1 id="day-title">Journal</h1>
-      <div id="status" class="muted"></div>
+<body class="workspace-window">
+  <header id="window-titlebar" class="window-titlebar" hidden>
+    <div class="window-drag" data-tauri-drag-region>
+      <span class="window-caption"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Voice Journal</span>
     </div>
-    <div class="actions">
-      <button id="write" title="Add a typed entry">+ Write</button>
-      <button id="folder" title="Open the folder with your Markdown files">Open folder</button>
-      <button id="record" class="primary">● Start dictation</button>
+    <div class="window-controls" role="group" aria-label="Window controls">
+      <button id="window-minimize" aria-label="Minimize" title="Minimize"><span class="window-icon window-icon-minimize" aria-hidden="true"></span></button>
+      <button id="window-maximize" aria-label="Maximize" title="Maximize"><span class="window-icon window-icon-maximize" aria-hidden="true"></span></button>
+      <button id="window-close" aria-label="Close" title="Close"><span class="window-icon window-icon-close" aria-hidden="true"></span></button>
     </div>
   </header>
-  <section id="entries"></section>
-  <div id="empty" class="empty muted" hidden>
-    Nothing here yet. Press <b id="hk-toggle">Ctrl+Alt+J</b> to dictate, or hold <b id="hk-hold">Ctrl+Alt+K</b> for a quick note.
+  <div class="workspace-frame">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>Voice Journal</div>
+    <button id="record" class="primary"><svg class="glyph" aria-hidden="true"><use href="icons.svg#mic"/></svg><svg class="glyph" aria-hidden="true"><use href="icons.svg#stop"/></svg><span id="record-label">Dictate</span><kbd id="record-key" hidden></kbd></button>
+    <button id="global-search"><svg class="glyph" aria-hidden="true"><use href="icons.svg#search"/></svg>Search <kbd>Ctrl+K</kbd></button>
+    <nav class="workspace-nav" aria-label="Workspace">
+      <button id="today-nav" aria-current="page"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Today</button>
+      <button id="journal-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Journal</button>
+      <button id="tasks-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#tasks"/></svg>Tasks <span id="tasks-count" class="count" hidden></span></button>
+      <button id="review-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#review"/></svg>Review <span id="review-count" class="count" hidden></span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <button id="settings-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#settings"/></svg> Settings</button>
+      <button id="folder"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Journal folder</button>
+      <div id="status" class="muted" role="status"></div>
+    </div>
+  </aside>
+  <main>
+    <p id="task-error" class="error workspace-error" role="alert" hidden></p>
+    <section id="today-view" class="view" aria-labelledby="today-title">
+      <header class="view-header">
+        <div><p id="today-date" class="date-line"></p><h1 id="today-title">Today</h1></div>
+        <svg class="horizon" aria-hidden="true" viewBox="0 0 600 150" preserveAspectRatio="xMaxYMid slice">
+          <defs>
+            <radialGradient id="sky" cx=".64" cy=".52" r=".63">
+              <stop stop-color="var(--light)"/><stop offset=".27" stop-color="var(--haze)"/>
+              <stop offset=".55" stop-color="var(--sky)"/><stop offset=".82" stop-color="var(--upper)"/>
+              <stop offset="1" stop-color="var(--edge)"/>
+            </radialGradient>
+          </defs>
+          <path fill="url(#sky)" d="M0 0h600v150H0z"/>
+          <g opacity="var(--night)">
+            <use href="horizon.svg#stars"/>
+            <path class="meteor" fill="#fff8dc" d="M366 23l28-10-27 12Z"/>
+            <use href="horizon.svg#moon"/>
+          </g>
+          <g class="sun-position"><use class="sun" href="horizon.svg#sun"/></g>
+          <use class="clouds" href="horizon.svg#clouds"/>
+          <use href="horizon.svg#ridges"/>
+          <use class="birds" href="horizon.svg#birds"/>
+          <use href="horizon.svg#shade"/>
+        </svg>
+      </header>
+      <div class="scroll-content">
+        <div class="task-content today-grid">
+          <section id="today-review" class="review-callout" hidden>
+            <p id="today-review-label"></p><button id="today-open-review">Open Review</button>
+          </section>
+          <div class="schedule-panel">
+            <div class="schedule-heading"><h2>Schedule</h2><button id="today-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button></div>
+            <section class="today-panel" aria-labelledby="overdue-title">
+              <h2 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue <span id="overdue-count" class="panel-count" hidden></span></h2>
+              <ul id="overdue-list" class="task-list"></ul>
+              <p id="overdue-empty" class="muted">No overdue reminders.</p>
+            </section>
+            <section class="today-panel" aria-labelledby="upcoming-title">
+              <h2 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Due today <span id="upcoming-count" class="panel-count" hidden></span></h2>
+              <ul id="today-list" class="task-list"></ul>
+              <p id="today-empty" class="muted">No more reminders today.</p>
+            </section>
+          </div>
+          <section class="today-panel captures-panel" aria-labelledby="recent-title">
+            <div class="captures-heading"><h2 id="recent-title">Recent captures</h2><button id="see-journal" class="text-button">View journal ↗</button></div>
+            <ul id="recent-list" class="task-list"></ul>
+            <p id="recent-empty" class="muted" hidden>Dictate a thought or write an entry in your journal to get started.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="settings-view" class="view" aria-labelledby="settings-title" hidden>
+      <header class="view-header">
+        <div><h1 id="settings-title">Settings</h1><p class="muted">Capture and storage</p></div>
+      </header>
+      <div class="scroll-content">
+        <form id="settings-form" class="settings-form task-content">
+          <section class="settings-card" aria-labelledby="storage-title">
+            <h2 id="storage-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Journal folder</h2>
+            <div class="settings-active"><span>Active folder</span><code id="active-folder"></code></div>
+            <label for="settings-folder">Save future entries to</label>
+            <div class="settings-row"><input id="settings-folder" required spellcheck="false"><button id="browse-folder" type="button">Browse</button></div>
+            <p class="muted">Changing this folder takes effect after restart. Existing files stay where they are.</p>
+          </section>
+          <section class="settings-card" aria-labelledby="input-title">
+            <h2 id="input-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#mic"/></svg>Microphone</h2>
+            <div class="settings-active"><span>Active input</span><span id="active-mic"></span></div>
+            <label for="settings-mic">Input device</label>
+            <div class="settings-row"><select id="settings-mic"><option value="">System default</option></select><button id="refresh-mics" type="button">Refresh</button></div>
+            <div class="settings-actions">
+              <button id="test-mic" type="button">Record sample</button>
+              <button id="play-mic" type="button" disabled>Play sample</button>
+              <button id="clear-mic" class="text-button" type="button" disabled>Discard</button>
+            </div>
+            <p id="mic-status" class="muted" role="status">The 4-second sample stays in memory.</p>
+            <meter id="mic-peak" min="0" max="1" value="0" aria-label="Peak microphone signal" hidden></meter>
+          </section>
+          <section class="settings-card" aria-labelledby="shortcut-title">
+            <h2 id="shortcut-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#keyboard"/></svg>Recording shortcuts</h2>
+            <div class="settings-active"><span>Active shortcuts</span><span id="active-keys"></span></div>
+            <div class="settings-columns">
+              <label>Start or stop dictation<input id="settings-toggle" required placeholder="Ctrl+Alt+J" spellcheck="false"></label>
+              <label>Hold for a quick note<input id="settings-hold" required placeholder="Ctrl+Alt+K" spellcheck="false"></label>
+            </div>
+            <p class="muted">Shortcut changes take effect after restart.</p>
+          </section>
+          <section class="settings-card" aria-labelledby="output-title">
+            <h2 id="output-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#bell"/></svg>Transcription and reminders</h2>
+            <div class="settings-active"><span>Active transcription model</span><code id="active-model"></code></div>
+            <button id="test-reminder" type="button">Show test reminder</button>
+            <p id="test-reminder-status" class="muted" role="status"></p>
+          </section>
+          <footer class="settings-footer">
+            <p id="settings-status" class="muted" role="status"></p>
+            <button id="restart-settings" type="button" hidden>Restart to apply</button>
+            <button id="save-settings" class="primary" disabled>Save settings</button>
+          </footer>
+        </form>
+      </div>
+    </section>
+    <section id="journal-view" class="view" aria-labelledby="day-title" hidden>
+      <div class="journal-layout">
+        <aside id="history" class="journal-history" aria-label="Journal history">
+          <div class="history-header">
+            <h2>History</h2>
+            <button id="jump-today" class="text-button">Today</button>
+          </div>
+          <input id="search" type="search" placeholder="Search your journal" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
+          <p id="count" class="muted" hidden></p>
+          <nav id="days" aria-label="Journal days"></nav>
+        </aside>
+        <div class="journal-reader">
+          <header class="journal-header">
+            <nav class="day-navigation" aria-label="Browse journal days">
+              <button id="older-day" aria-label="Previous day with entries" title="Previous day">‹</button>
+              <span id="day-context" class="muted"></span>
+              <button id="newer-day" aria-label="Next day with entries" title="Next day">›</button>
+            </nav>
+            <h1 id="day-title">Journal</h1>
+            <div class="journal-toolbar">
+              <p id="entry-count" class="muted"></p>
+              <button id="write">+ Write entry</button>
+            </div>
+            <div id="journal-feedback" class="journal-feedback" hidden>
+              <p id="journal-status" role="status"></p>
+              <button id="reload-day" class="text-button" hidden>Reload day</button>
+            </div>
+          </header>
+          <section id="entries" class="scroll-content" aria-label="Journal entries"></section>
+          <div id="empty" class="empty" hidden>
+            <h2>No entries for this day</h2>
+            <p>Press <kbd id="hk-toggle">Ctrl+Alt+J</kbd> to dictate, or hold <kbd id="hk-hold">Ctrl+Alt+K</kbd> for a quick note.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="task-view" class="view" aria-labelledby="task-title" hidden>
+      <header class="view-header">
+        <div>
+          <h1 id="task-title">Tasks</h1>
+          <p id="task-summary" class="muted"></p>
+        </div>
+        <button id="new-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button>
+      </header>
+      <div class="scroll-content">
+        <div class="task-content">
+          <div class="task-toolbar" role="group" aria-label="Filter tasks">
+            <button id="open-filter" aria-pressed="true">Open</button>
+            <button id="completed-filter" aria-pressed="false">Completed</button>
+          </div>
+          <ul id="task-list" class="task-list"></ul>
+          <div id="task-empty" class="empty" hidden>
+            <h2 id="task-empty-title"></h2>
+            <p id="task-examples">Try saying “Task, pick up groceries” or “Remind me to call Mia tomorrow at 9 AM.”</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="review-view" class="view" aria-labelledby="review-title" hidden>
+      <header class="view-header">
+        <div><h1 id="review-title">Review</h1><p class="muted">Set missing times and confirm spoken changes.</p></div>
+      </header>
+      <div class="scroll-content">
+        <div class="task-content">
+          <ul id="review-list" class="task-list"></ul>
+          <div id="review-empty" class="empty" hidden><h2>You're caught up</h2></div>
+        </div>
+      </div>
+    </section>
+  </main>
   </div>
-</main>
-<script src="app.js"></script>
+  <dialog id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form">
+      <h2 id="task-dialog-title">New task</h2>
+      <label for="task-name">Task</label>
+      <input id="task-name" required maxlength="1000" autofocus>
+      <label for="task-due">Reminder <span class="muted">· optional</span></label>
+      <input id="task-due" type="datetime-local">
+      <button id="clear-reminder" type="button" class="text-button">Clear reminder</button>
+      <label for="task-repeat">Repeat</label>
+      <select id="task-repeat">
+        <option value="">Never</option>
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+      </select>
+      <p id="task-form-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-task" type="button">Cancel</button>
+        <button id="save-task" class="primary" type="submit">Save task</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="workspace-search" class="search-dialog" aria-labelledby="search-title">
+    <header class="search-header">
+      <label id="search-title" for="workspace-query"><svg class="glyph" aria-hidden="true"><use href="icons.svg#search"/></svg>Search workspace</label>
+      <button id="close-search" class="text-button" aria-label="Close search">Esc</button>
+    </header>
+    <input id="workspace-query" type="search" placeholder="Find entries and tasks" autocomplete="off" maxlength="180" role="combobox"
+      aria-expanded="true" aria-autocomplete="list" aria-controls="workspace-results">
+    <div class="search-filters">
+      <div id="search-scope" role="group" aria-label="Search scope">
+        <button type="button" data-scope="all" aria-pressed="true">All</button>
+        <button type="button" data-scope="journal" aria-pressed="false">Journal</button>
+        <button type="button" data-scope="tasks" aria-pressed="false">Tasks</button>
+      </div>
+      <select id="search-date" aria-label="Date range">
+        <option value="">Any date</option><option value="0">Today</option>
+        <option value="6">Last 7 days</option><option value="29">Last 30 days</option>
+      </select>
+      <select id="search-task-status" aria-label="Task status">
+        <option value="any">Any task status</option><option value="open">Open tasks</option><option value="completed">Completed tasks</option>
+      </select>
+    </div>
+    <p id="workspace-search-status" class="muted search-status" role="status"></p>
+    <ul id="workspace-results" role="listbox" aria-label="Search results"></ul>
+  </dialog>
+  <script src="daylight.js"></script>
+  <script src="titlebar.js"></script>
+  <script src="app.js"></script>
+  <script src="tasks.js"></script>
+  <script src="settings.js"></script>
+  <script src="search.js"></script>
 </body>
 </html>

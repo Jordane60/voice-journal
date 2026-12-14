@@ -5,10 +5,16 @@ daily Markdown journal. Nothing leaves your PC.
 
 - **Toggle** (`Ctrl+Alt+J`): press once to start, again to stop. For long dictation.
 - **Hold to talk** (`Ctrl+Alt+K`): hold while speaking, release to stop. For quick thoughts.
-- A small pill at the bottom of the screen shows a timer and mic level while you
-  record, then a preview once the entry is saved. It never takes focus.
+- A small pill shows a timer and a rolling waveform of your microphone level.
+  It changes to a processing animation during transcription and shows a preview
+  once the entry is saved. It never takes focus.
+- The **Today** landscape follows your local clock, blending between dawn,
+  daytime, sunset, twilight and night. Turn off animation effects in Windows
+  to keep the landscape and recording indicator still.
 - **Journal window** (left-click the tray icon): browse days, edit entries in place,
   search, add typed entries, and start dictation from a button.
+- Press **Ctrl+K** to search journal entries and tasks together. Filter by date,
+  result type, or task status. **Ctrl+F** opens journal history search.
 - Speech is transcribed locally by [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
   (`large-v3-turbo` by default) on the GPU through Vulkan, which works with the
   normal NVIDIA/AMD/Intel driver. It falls back to the CPU if no GPU is usable.
@@ -23,6 +29,31 @@ Entries are plain files, one per day:
 Call the bank about the card.
 ```
 
+## Tasks and reminders
+
+Start a dictation with “Task, call the bank” to add an item to **Tasks**.
+Say “Remind me to call the bank in 30 minutes” or “Remind me to call the bank
+tomorrow at 9 AM” to schedule a reminder. The whole dictation also stays in the
+journal. With no day or AM/PM, “at 8:05” means the next occurrence of 8:05.
+If the app can't parse a time, it tells you the task was saved without a reminder.
+
+**Today** shows overdue and upcoming reminders for the day, plus recent
+captures. A recording can create several linked items. Try “Email Sam and
+remind me to call the bank at 4.” A reminder with an unclear time goes to
+**Review**, where you can set a time or keep the task without one.
+
+To change a reminder by voice, say “Move my bank reminder to Friday.” Review
+the proposed task and time before confirming the change. A day spoken without
+a time keeps the task's current clock time when one is available.
+
+Add tasks manually or set a daily or weekly repeat in **Tasks**. Completing a
+repeating task schedules its next occurrence. Snoozing delays the current
+reminder by ten minutes and keeps the original repeat time.
+
+While Voice Journal runs in the tray, a reminder card appears above the taskbar
+with **Done**, **Snooze 10m**, and **Open Today**. The card goes away after a short
+time. Open tasks with missed reminders stay under **Today → Overdue**.
+
 ## Getting the app
 
 Every push to `main` builds `VoiceJournal.exe` on GitHub Actions. Open the latest
@@ -31,7 +62,14 @@ follow `INSTALL.txt`.
 
 ## Settings
 
-`%APPDATA%\VoiceJournal\config.json` (tray menu > Settings, then restart):
+Open **Settings** from the sidebar or tray menu. Choose a journal folder and
+microphone, record and play a four-second microphone sample, edit shortcuts, or
+show a test reminder. Input changes apply to the next recording. Journal folder
+and shortcut changes apply after using **Restart to apply**. Changing folders
+leaves existing journals and tasks in their current folder.
+
+Settings are stored in `%APPDATA%\VoiceJournal\config.json`. Advanced options in
+the file include:
 
 | Key | Default | Meaning |
 |---|---|---|
