@@ -473,7 +473,10 @@ async function checkTasksRequest() {
   if (!destination) return;
   if (destination.kind === "entry") await openSource(destination.value);
   else if (destination.kind === "task") await openTask(destination.value);
-  else await setView(destination.value);
+  else {
+    if (destination.value === "journal" && $("workspace-search").open) $("workspace-search").close();
+    await setView(destination.value);
+  }
 }
 
 (async () => {

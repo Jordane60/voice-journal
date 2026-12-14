@@ -174,6 +174,8 @@ struct State {
     tray_layout: Mutex<TrayLayout>,
     toggle_sc: Option<Shortcut>,
     hold_sc: Option<Shortcut>,
+    quick_sc: Option<Shortcut>,
+    journal_sc: Option<Shortcut>,
 }
 
 type S = Arc<State>;
@@ -612,6 +614,45 @@ fn refresh(app: &AppHandle) {
     let _ = app.emit_to("main", "status", &status);
     #[cfg(windows)]
     let _ = app.emit_to("tray-menu", "status", &status);
+}
+
+fn open_quick_capture(app: &AppHandle) {
+    let window = match app.get_webview_window("quick") {
+        Some(window) => window,
+        None => match WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("quick.html".into()))
+            .title("Quick capture")
+            .inner_size(496.0, 218.0)
+            .decorations(false)
+            .resizable(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .transparent(true)
+            .shadow(false)
+            .center()
+            .visible(false)
+            .build()
+        {
+            Ok(window) => window,
+            Err(e) => {
+                log(&format!("Could not open quick capture: {e}"));
+                return;
+            }
+        },
+    };
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = window.emit("quick-focus", ());
+}
+
+#[tauri::command]
+async fn save_quick_capture(app: AppHandle, text: String) -> Result<(), String> {
+    let st = state(&app);
+    let now = Local::now();
+    let date = now.date_naive().to_string();
+    tauri::async_runtime::spawn_blocking(move || st.journal.append_typed(&now, &text))
+        .await.map_err(|e| e.to_string())??;
+    let _ = app.emit_to("main", "journal-changed", date);
+    Ok(())
 }
 
 fn open_journal(app: &AppHandle) {
@@ -1129,6 +1170,8 @@ fn main() {
     let hold_sc = Shortcut::from_str(&cfg.hold_hotkey)
         .map_err(|e| log(&format!("Bad hold_hotkey \"{}\": {e}", cfg.hold_hotkey)))
         .ok();
+    let quick_sc = Shortcut::from_str(&cfg.quick_hotkey).ok();
+    let journal_sc = Shortcut::from_str(&cfg.journal_hotkey).ok();
     let (tx, rx) = channel::<Job>();
     let journal = Journal::new(cfg.journal_dir());
     let st: S = Arc::new(State {
@@ -1153,6 +1196,8 @@ fn main() {
         tray_layout: Mutex::new(TrayLayout { height: TRAY_MENU_H, anchor: None }),
         toggle_sc,
         hold_sc,
+        quick_sc,
+        journal_sc,
         cfg,
     });
 
@@ -1185,12 +1230,26 @@ fn main() {
                                 }
                             }
                         }
+                    } else if event.state() == ShortcutState::Pressed {
+                        // Creating a WebView2 window can block the shortcut event loop.
+                        let app = app.clone();
+                        if Some(sc) == st.quick_sc.as_ref() {
+                            tauri::async_runtime::spawn(async move { open_quick_capture(&app); });
+                        } else if Some(sc) == st.journal_sc.as_ref() {
+                            tauri::async_runtime::spawn(async move {
+                                if let Some(quick) = app.get_webview_window("quick") {
+                                    let _ = quick.hide();
+                                }
+                                open_view(&app, "journal");
+                            });
+                        }
                     }
                 })
                 .build(),
         )
         .manage(st.clone())
         .invoke_handler(tauri::generate_handler![
+            save_quick_capture,
             list_days,
             read_day,
             recent_days,
@@ -1273,7 +1332,12 @@ fn main() {
                 .visible(false)
                 .build()?;
             build_tray(&handle)?;
-            for (sc, name) in [(&st.toggle_sc, &st.cfg.toggle_hotkey), (&st.hold_sc, &st.cfg.hold_hotkey)] {
+            for (sc, name) in [
+                (&st.toggle_sc, &st.cfg.toggle_hotkey),
+                (&st.hold_sc, &st.cfg.hold_hotkey),
+                (&st.quick_sc, &st.cfg.quick_hotkey),
+                (&st.journal_sc, &st.cfg.journal_hotkey),
+            ] {
                 if let Some(sc) = sc {
                     if let Err(e) = handle.global_shortcut().register(*sc) {
                         log(&format!("Hotkey {name} is unavailable: {e}"));
@@ -1301,7 +1365,7 @@ fn main() {
             }
             // Closing the journal hides it; the app keeps running in the tray.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if matches!(window.label(), "main" | "reminder" | "tray-menu") {
+                if matches!(window.label(), "main" | "reminder" | "tray-menu" | "quick") {
                     api.prevent_close();
                     let _ = window.hide();
                 }

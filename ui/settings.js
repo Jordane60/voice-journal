@@ -1,6 +1,6 @@
 const settingsForm = $("settings-form");
 const micSelect = $("settings-mic");
-const settingFields = ["journal_folder", "microphone", "toggle_hotkey", "hold_hotkey", "capture_rules"];
+const settingFields = ["journal_folder", "microphone", "toggle_hotkey", "hold_hotkey", "quick_hotkey", "journal_hotkey", "capture_rules"];
 let settingsState = null;
 let microphones = [];
 let micSample = null;
@@ -55,6 +55,8 @@ function readControls() {
     microphone: micSelect.value || null,
     toggle_hotkey: $("settings-toggle").value.trim(),
     hold_hotkey: $("settings-hold").value.trim(),
+    quick_hotkey: $("settings-quick").value.trim(),
+    journal_hotkey: $("settings-journal").value.trim(),
   };
 }
 
@@ -73,6 +75,8 @@ function renderSettings(state) {
   $("settings-folder").value = saved.journal_folder;
   $("settings-toggle").value = saved.toggle_hotkey;
   $("settings-hold").value = saved.hold_hotkey;
+  $("settings-quick").value = saved.quick_hotkey;
+  $("settings-journal").value = saved.journal_hotkey;
   settingsForm.elements.detection.value = saved.capture_rules.mode;
   $("task-phrases").value = saved.capture_rules.tasks.join(", ");
   $("reminder-phrases").value = saved.capture_rules.reminders.join(", ");
@@ -80,7 +84,7 @@ function renderSettings(state) {
   $("active-folder").textContent = state.active_folder;
   $("active-mic").textContent = microphones.find((mic) => mic.value === (state.active_microphone || ""))?.label
     || state.active_microphone || "System default";
-  $("active-keys").textContent = [state.active_toggle, state.active_hold].filter(Boolean).join(" / ") || "No shortcuts";
+  $("active-keys").textContent = [state.active_toggle, state.active_hold, state.active_quick, state.active_journal].filter(Boolean).join(" / ") || "No shortcuts";
   $("active-model").textContent = state.model;
   $("restart-settings").hidden = !state.restart_needed;
   updateSettingsButtons();
