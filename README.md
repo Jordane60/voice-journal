@@ -63,9 +63,10 @@ time. Open tasks with missed reminders stay under **Today → Overdue**.
 
 ## Getting the app
 
-Every push to `main` builds `VoiceJournal.exe` on GitHub Actions. Open the latest
-run of **Build Windows app**, download the `VoiceJournal-windows` artifact, and
-follow `INSTALL.txt`.
+Open **Actions → Voice Journal** and select a successful run on `main`. Download
+and unpack the `VoiceJournal-windows` artifact. It contains a versioned Windows
+x64 ZIP and a SHA-256 file. Compare the ZIP's `Get-FileHash` result to the
+checksum, then extract the ZIP and follow `INSTALL.txt`.
 
 ## Settings
 
@@ -92,6 +93,9 @@ the file include:
 | `microphone` | Windows default | Part of an input device's name |
 
 ## Building
+
+See [Development and releases](DEVELOPMENT.md) for the local checks, UI
+previews, pull request workflow and manual Windows builds.
 
 ```
 cargo build --release --manifest-path src-tauri/Cargo.toml                # Vulkan (needs the Vulkan SDK)
