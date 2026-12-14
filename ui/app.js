@@ -498,7 +498,7 @@ document.addEventListener("keydown", (e) => {
     $("journal-nav").click();
     els.search.focus();
   }
-  if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave(); }
+  if (!e.defaultPrevented && e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave(); }
 });
 
 listen("status", (e) => showStatus(e.payload));

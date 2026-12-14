@@ -77,6 +77,18 @@ await page.addInitScript(() => {
     tasks[0].deadline = "2026-12-12";
     tasks[2].deadline = "2026-12-18";
   }
+  if (location.search === "?quiet") {
+    tasks.length = 0;
+    data.recent_days = data.list_days = [];
+    data.read_day = { text: "" };
+  }
+  if (location.search === "?busy") {
+    data.recent_days.push({ date: "2026-12-13", text: "## 3:20 PM · typed\nThe winter market opens on Saturday.\n## 3:40 PM · quick note · 5s\nPick up the prints from the framer." });
+    tasks[2].planned = date;
+    for (const [i, title] of ["Water the seedlings", "Pick up the prints", "Call the studio"].entries()) {
+      tasks.push({ id: i + 4, completed: false, title, due: date + "T09:" + (10 + i) + ":00-05:00" });
+    }
+  }
   window.events = {};
   window.__TAURI__ = {
     window: { getCurrentWindow: () => ({ hide: async () => window.calls.push({ name: "hide" }), onResized: async () => {}, isMaximized: async () => false }) },
@@ -85,6 +97,9 @@ await page.addInitScript(() => {
       window.calls.push({ name, args });
       if (name === "save_quick_capture") {
         if (window.writeError) throw new Error("Cannot write to the journal folder.");
+        data.read_day.text += "\n## 10:10 AM · typed\n" + args.text;
+        data.recent_days = [{ date, text: data.read_day.text }];
+        await window.events["journal-changed"]?.({ payload: date });
         return;
       }
       if (name === "take_workspace_view" && window.destination) return window.destination;
@@ -127,7 +142,7 @@ try {
     await page.waitForSelector("#overdue-list .task-row");
     await page.waitForSelector("#today-list .task-row");
     await snapshot("today-" + width);
-    for (const selector of [".recent-capture", "#today-list .task-meta"]) {
+    for (const selector of [".recent-capture", "#today-list .task-meta", "#overdue-list .task-meta"]) {
       const box = await page.locator(selector).first().boundingBox();
       assert.ok(box && box.y + box.height <= height, selector + " is below the fold");
     }
@@ -232,6 +247,51 @@ try {
       "Bring a sketchbook for the walk.");
   }
 
+  for (const [width, height] of [[1080, 740], [700, 420]]) {
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(new Date("2026-12-14T17:00:00-05:00"));
+    await page.goto("https://journal.test/index.html?busy");
+    await page.waitForSelector("#expand-overdue:visible");
+    assert.equal(await page.textContent(".recent-day"), "Yesterday");
+    assert.equal(await page.locator("#overdue-list li").count(), 2);
+    await snapshot("today-busy-" + width);
+    await page.click("#expand-overdue");
+    assert.equal(await page.locator("#overdue-list li").count(), 4);
+    await page.click("#expand-overdue");
+    await page.click("#see-tasks");
+    await page.waitForSelector("#task-list .task-row");
+    await page.clock.setFixedTime(new Date("2026-12-14T23:00:00-05:00"));
+    await page.goto("https://journal.test/index.html?quiet");
+    await page.waitForSelector("#schedule-empty:visible");
+    assert.equal(await page.isVisible("#overdue-panel"), false);
+    await snapshot("today-quiet-" + width);
+    await page.click("#today-write");
+    const draft = "The moon is out.\nA good evening for a walk.";
+    await page.fill("#today-note", draft);
+    assert.equal(await page.isVisible("#recent-empty"), false);
+    await snapshot("today-writing-" + width);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.isVisible("#today-note"), false);
+    await page.click("#journal-nav");
+    await page.click("#today-nav");
+    await page.click("#today-write");
+    assert.equal(await page.inputValue("#today-note"), draft);
+    await page.evaluate(() => { window.writeError = true; });
+    await page.keyboard.press("Control+Enter");
+    await page.waitForSelector("#note-status.error");
+    assert.equal(await page.inputValue("#today-note"), draft);
+    await page.evaluate(() => { window.writeError = false; });
+    await page.keyboard.press("Control+s");
+    await page.waitForSelector(".recent-capture");
+    assert.equal(await page.textContent(".recent-capture"), draft);
+    assert.equal(await page.inputValue("#today-note"), "");
+    assert.equal(await page.isVisible("#today-editor"), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "today-write");
+    await page.click(".recent-capture");
+    await page.waitForSelector("#journal-view .entry:focus");
+    assert.equal(await page.textContent(".entry:focus .body"), draft);
+  }
+  await page.clock.setFixedTime(new Date("2026-12-14T10:10:00-05:00"));
   await open("index", 880, 520);
   await page.waitForSelector(".recent-capture");
   for (const width of [880, 881]) {

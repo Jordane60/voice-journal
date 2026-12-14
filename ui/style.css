@@ -244,6 +244,7 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 .horizon .sun-position { transform: translateY(var(--sun-offset)); }
 .horizon .birds, .horizon .sun-position, .horizon .clouds { opacity: var(--day); }
 .horizon .meteor { opacity: 0; }
+.horizon .glints { opacity: .74; }
 #today-view .view-header > :first-child { display: flex; flex-direction: column-reverse; gap: 6px; }
 .view-header .date-line { margin: 0; color: var(--date, #f1cfaa); font-size: 14px; }
 #today-title, #day-title {
@@ -309,7 +310,7 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 .journal-toolbar, .journal-feedback { grid-column: 1/-1; }
 .journal-toolbar { margin-top: 10px; }
 #entry-count { font-size: var(--small); }
-.journal-toolbar button, #show-pins, #see-journal { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.journal-toolbar button, #show-pins { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .journal-toolbar .glyph, #show-pins .glyph, #see-journal .glyph { width: 15px; height: 15px; }
 .journal-feedback { font-size: var(--small); margin-top: 8px; color: var(--muted); min-height: 20px; }
 .journal-feedback[data-state="saved"] { color: var(--accent); }
@@ -445,7 +446,7 @@ kbd {
 .today-grid {
   display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(246px, 1fr);
   grid-template-areas: "review review" "captures schedule";
-  align-items: start; gap: 20px clamp(20px, 3vw, 42px);
+  align-items: start; gap: 14px clamp(26px, 4vw, 48px);
 }
 .today-grid:has(.review-callout[hidden]) { grid-template-areas: "captures schedule"; }
 .captures-panel { grid-area: captures; container-type: inline-size; }
@@ -456,20 +457,46 @@ kbd {
 .captures-heading h2, .schedule-heading h2 {
   font: 400 23px/1.2 var(--book); letter-spacing: -.025em;
 }
-.captures-heading { margin-bottom: 16px; }
-.captures-heading button { color: var(--accent); font-size: var(--small); padding-right: 0; }
-#today-task, #new-task, .settings-card h2, .search-header label, .schedule-panel h2 {
+.captures-heading { margin-bottom: 18px; }
+#today-write, #today-task {
+  display: inline-flex; align-items: center; gap: 6px; font-size: var(--small);
+  padding: 5px 9px; background: transparent; border-color: var(--edge-line);
+}
+#today-write:hover, #today-task:hover, #today-write[aria-expanded=true] { background: var(--wash); }
+#today-write .glyph, #today-task .glyph { color: var(--accent); width: 15px; height: 15px; }
+#see-journal, #see-tasks, #expand-overdue {
+  display: inline-flex; align-items: center; gap: 6px; font-size: var(--small);
+  color: var(--accent); padding: 4px 5px; margin-left: -6px; justify-self: start;
+}
+#see-tasks .glyph { width: 15px; height: 15px; }
+#see-tasks { margin-top: 2px; }
+#see-journal { margin-top: 16px; }
+#expand-overdue { margin: 8px 0 0 21px; }
+#schedule-empty { border-top: 1px solid var(--line); padding-top: 15px; font-size: 14px; }
+#today-editor { margin-bottom: 20px; border-block: 1px solid var(--line); padding: 12px 0; }
+#today-editor:not([hidden]) ~ #recent-empty { display: none; }
+#today-editor:not([hidden]) + #recent-list:empty ~ #see-journal { margin-top: 0; }
+#today-editor:focus-within { border-top-color: var(--accent); }
+#today-editor textarea {
+  display: block; width: 100%; min-height: 64px; max-height: 36vh; resize: vertical;
+  padding: 0; background: transparent; color: var(--text); border: none;
+  font: 17px/1.5 var(--book); caret-color: var(--accent); outline: none;
+}
+#today-editor > div { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); margin-top: 10px; }
+#today-editor button { flex: none; font-size: 13px; padding: 5px 10px; }
+#note-status { font-size: var(--small); overflow-wrap: anywhere; }
+#note-status:not(.error) { color: var(--muted); }
+#new-task, .settings-card h2, .search-header label, .schedule-panel h3, .overdue-heading {
   display: flex; align-items: center; gap: var(--inset);
 }
-#today-task { font-size: var(--small); padding: 5px 9px; gap: 4px; }
-#today-task .glyph { width: 15px; height: 15px; }
 .schedule-panel section {
   padding: 14px 0 4px; border-top: 1px solid var(--line);
 }
-.schedule-panel section h2 { font-size: 14px; margin-bottom: 9px; }
+.schedule-panel h3 { font-size: 14px; margin: 0; font-weight: 600; }
+.schedule-panel ul { margin-top: 9px; }
+.schedule-panel h3 .glyph { width: 16px; height: 16px; }
 .schedule-panel .glyph, .settings-card .glyph, .search-header .glyph { color: var(--accent); }
-#overdue-title .glyph { color: var(--muted); }
-#overdue-title:has(.panel-count:not([hidden])) .glyph { color: var(--danger); }
+#overdue-title .glyph { color: var(--danger); }
 .today-panel > p { font-size: 13px; }
 .today-panel ul:empty { display: none; }
 .panel-count {
@@ -477,9 +504,9 @@ kbd {
 }
 .panel-count::before { content: "("; }
 .panel-count::after { content: ")"; }
-#overdue-title:has(.panel-count:not([hidden])), #overdue-count { color: var(--danger); }
+#overdue-title, #overdue-count { color: var(--danger); }
 .schedule-panel .task-row { padding: 11px 0; gap: 0 9px; }
-.schedule-panel .task-row:first-child { border: none; padding-top: 2px; }
+.schedule-panel .task-row:first-child { border: none; padding-top: 0; }
 .schedule-panel .task-check { width: 18px; height: 18px; }
 .schedule-panel .task-action { padding-right: 3px; }
 .schedule-panel .task-row:last-child { padding-bottom: 0; }
@@ -502,7 +529,13 @@ kbd {
 .review-callout p { color: #efdbac; }
 .review-callout button { flex: none; }
 .review-row { padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); margin-bottom: 12px; }
+.recent-day {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  color: var(--muted); font-size: var(--small); font-weight: 600;
+}
+.recent-day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .recent-row { position: relative; padding: 0 0 24px 23px; }
+.recent-row:last-child { padding-bottom: 0; }
 .recent-row::before {
   position: absolute; content: ""; top: 6px; left: 3px; width: 6px; height: 6px;
   background: #688378; border-radius: 50%;
@@ -510,7 +543,7 @@ kbd {
 .recent-row:first-child::before { background: var(--warm); box-shadow: 0 0 0 4px #ffd49a18; }
 .recent-row:hover::before, .recent-row:focus-within::before { background: var(--accent); }
 .recent-row time { color: var(--text); font-weight: 600; }
-.recent-row:not(:last-child)::after {
+.recent-row:has(+ .recent-row)::after {
   content: ""; position: absolute; top: 17px; bottom: -1px; left: 5px;
   border-left: 1px solid var(--line);
 }
@@ -795,8 +828,10 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   .view-header, .journal-header { padding-block: 12px; }
   #today-view .view-header { --scene-height: 90px; }
   .schedule-panel { gap: var(--inset); }
+  .captures-heading { margin-bottom: 12px; }
+  .schedule-panel ul { margin-top: 6px; }
   .schedule-panel section { padding: 8px 0 0; }
-  .schedule-panel section h2 { margin-bottom: 5px; }
+  #see-journal { margin-top: 8px; }
   .schedule-panel .task-row { padding-top: 7px; }
   #today-view .scroll-content { padding-top: 12px; }
   #day-title { font-size: 26px; }
@@ -832,6 +867,8 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   .task-saved { animation: task-saved .42s ease-out; }
   @keyframes task-saved { 36% { transform: scale(1.24) rotate(-5deg); color: #ffd49a; } }
   .task-check:active { transform: scale(.85); }
+  .horizon .glints { animation: shimmer 6s ease-in-out infinite alternate; }
+  @keyframes shimmer { from { opacity: .45; transform: translateX(-4px); } to { opacity: .92; transform: translateX(4px); } }
   .horizon .meteor { animation: shooting-star 52s linear infinite; }
   @keyframes shooting-star {
     28% { opacity: 0; transform: translate(0, 0); }

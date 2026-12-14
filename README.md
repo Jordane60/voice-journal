@@ -46,7 +46,7 @@ this PC while Voice Journal is running.
 
 ## Find your way around
 
-- **Today** brings recent captures and your schedule together. Add an untimed
+- **Today** lets you write alongside your schedule. Add an untimed
   task for the day or preview new dates for several overdue tasks at once.
 - **Journal** lets you edit a passage, pin an entry, or type a new note.
 - **Tasks** keeps deadlines separate from alerts. A report can be due Friday
