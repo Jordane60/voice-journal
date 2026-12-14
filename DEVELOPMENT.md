@@ -2,7 +2,7 @@
 
 ## Working locally
 
-Use Node 22 or newer, npm, Edge and the Rust/Tauri build prerequisites.
+Use Node 22 or newer, npm, Edge, and the Rust/Tauri build prerequisites.
 Run these commands at the repository root. Node is only for development.
 
 ```powershell
@@ -13,30 +13,30 @@ npm run test:cpu
 
 - `npm run check` validates every UI and development script and tests CI routing.
 - `npm run test:ui` adds headless Edge checks for both window sizes, navigation,
-  task rendering, search, tray keyboard movement, reminders and the microphone
+  task rendering, search, tray keyboard movement, reminders, and the microphone
   level display. Open `src-tauri/target/ui-preview/` for the screenshots.
   The browser uses synthetic data with a simulated Tauri bridge. It does not
-  require a running app, microphone or speech model.
+  require a running app, microphone, or speech model.
 - `npm test` runs both the UI suite and locked Rust CPU tests.
 - `npm run build:dev` builds the CPU executable in `src-tauri/target/debug`.
   Quit any running instance through its tray menu before launching another build.
-  Check native window behavior, audio and shortcuts separately when those change.
+  Check native window behavior, audio, and shortcuts separately when those change.
 - `npm run build:windows` builds the optimized Vulkan version. It needs the
-  Windows Vulkan SDK, LLVM and a short Cargo target directory.
+  Windows Vulkan SDK, LLVM, and a short Cargo target directory.
 
 ## One branch per update
 
 Start from current main, commit focused changes, then open a PR against main.
-Review the diff, checks and screenshots before merging. Keep personal notes,
-models, recordings, local settings and generated binaries out of Git.
+Review the diff, checks, and screenshots before merging. Keep personal notes,
+models, recordings, local settings, and generated binaries out of Git.
 
 | Event | Work |
 | --- | --- |
 | Branch push without a PR | No Actions build |
 | Documentation or legacy-only PR | Routing checks |
 | UI-only PR | Script checks and Edge previews |
-| Rust, CI or unknown path in a PR | Workflow lint, UI checks and Linux CPU tests |
-| Main push, version tag or manual run | All checks followed by Windows x64 packaging |
+| Rust, CI, or unknown path in a PR | Workflow lint, UI checks, and Linux CPU tests |
+| Main push, version tag, or manual run | All checks followed by Windows x64 packaging |
 
 The workflow compares the PR merge commit with its base parent, so file
 deletions count. Updated PRs cancel older runs for the same PR. New main pushes
@@ -65,7 +65,7 @@ For rollback, use a previous verified artifact or revert the change through a PR
 
 The local [pre-push hook](docs/github/pre-push) rejects updates to
 `refs/heads/main`, including deletions and force pushes. It applies to one clone.
-It cannot enforce checks on GitHub, in another clone or via the API.
+It cannot enforce checks on GitHub, in another clone, or via the API.
 
 To install it from the repository root in PowerShell, first check for a custom
 hooks directory or existing hook. Keep any existing hook and integrate the
@@ -80,7 +80,7 @@ if (!(git config --get core.hooksPath) -and !(Test-Path -LiteralPath $hook)) {
 
 The [GitHub protection configuration](docs/github/main-protection.json) is a
 proposed policy, not evidence that protection is active. It requires a pull
-request, an up-to-date branch, **Required checks** and resolved conversations.
+request, an up-to-date branch, **Required checks**, and resolved conversations.
 It covers administrators and blocks deletion and force pushes. Zero required
 approvals allows a solo maintainer to merge after checking the diff and CI.
 
