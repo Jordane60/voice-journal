@@ -20,6 +20,7 @@ let pendingSave = null;
 let editVersion = 0;
 let dayRequest = 0;
 let historyRequest = 0;
+const pinSuffix = " <!-- vj:pin -->";
 let reloadWanted = false;
 let staleFrom = -1;     // entries from this index arrived but aren't drawn yet
 let dirty = false;      // true only after you actually change something
@@ -35,7 +36,10 @@ function parse(md) {
     const nl = p.indexOf("\n");
     const heading = (nl < 0 ? p : p.slice(0, nl)).trim();
     const body = nl < 0 ? "" : p.slice(nl + 1).trim();
-    return { heading, body };
+    const pinned = heading.endsWith(pinSuffix);
+    const raw = pinned ? heading.slice(0, -pinSuffix.length) : heading;
+    const audioMarker = raw.match(/ <!-- vj:audio:\d{15} -->$/)?.[0] || "";
+    return { heading: raw.slice(0, raw.length - audioMarker.length), audioMarker, pinned, body };
   });
   return { preamble, entries };
 }
@@ -44,7 +48,7 @@ function serialize(d) {
   let out = d.preamble;
   if (out && !out.endsWith("\n\n")) out = out.replace(/\n*$/, "\n\n");
   for (const e of d.entries) {
-    if (!e.draft || e.body.trim()) out += `## ${e.heading}\n\n${e.body.trim()}\n\n`;
+    if (!e.draft || e.body.trim()) out += `## ${e.heading}${e.audioMarker || ""}${e.pinned ? pinSuffix : ""}\n\n${e.body.trim()}\n\n`;
   }
   return out.replace(/\r\n?/g, "\n");
 }
@@ -242,7 +246,21 @@ function card(e, fresh) {
     }
     render();
   };
-  actions.append(copy, del);
+  const pin = document.createElement("button");
+  function updatePin() {
+    pin.textContent = e.pinned ? "Pinned" : "Pin";
+    pin.setAttribute("aria-pressed", String(!!e.pinned));
+    pin.title = e.pinned ? "Unpin entry" : "Pin entry";
+    pin.disabled = !!e.draft;
+  }
+  updatePin();
+  pin.onclick = () => {
+    e.pinned = !e.pinned;
+    updatePin();
+    setDirty();
+    scheduleSave(0);
+  };
+  actions.append(pin, copy, del);
   meta.append(h, actions);
   const body = document.createElement("div");
   body.className = "body";
@@ -259,6 +277,7 @@ function card(e, fresh) {
     if (!doc.entries.includes(e)) return;
     e.body = text;
     if (text.trim()) e.draft = false;
+    updatePin();
     copy.disabled = !text.trim();
     updateEntryCount();
     setDirty();
@@ -487,3 +506,28 @@ listen("journal-changed", async (e) => {
     await openDay(initial?.date || today(), { scrollEnd: true });
   }
 })();
+
+$("close-pins").onclick = () => $("pins-dialog").close();
+$("show-pins").onclick = async () => {
+  if (!await flushSave()) return;
+  const list = $("pins-list");
+  list.textContent = "Loading entries…";
+  $("pins-dialog").showModal();
+  try {
+    const pins = await invoke("pinned_entries");
+    list.replaceChildren(...pins.map(pin => {
+      const button = document.createElement("button");
+      const stamp = document.createElement("small");
+      stamp.textContent = dayTitle(pin.date) + " · " + pin.heading.split(" · ")[0];
+      button.append(stamp, pin.excerpt);
+      button.onclick = () => {
+        $("pins-dialog").close();
+        openSource({ ...pin, pinned: true });
+      };
+      return button;
+    }));
+    if (!pins.length) list.textContent = "Choose Pin on a journal entry to keep it here.";
+  } catch (error) {
+    list.textContent = String(error);
+  }
+};

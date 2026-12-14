@@ -82,7 +82,7 @@ fn excerpt(text: &str, term: &str) -> String {
 }
 
 // Return the same zero-based entry positions as the journal's Markdown reader.
-fn entries(text: &str) -> impl Iterator<Item = (&str, &str)> {
+pub(crate) fn entries(text: &str) -> impl Iterator<Item = (&str, &str)> {
     let offsets = text
         .match_indices("## ")
         .map(|(at, _)| at)
@@ -161,6 +161,7 @@ pub fn run(journal: &Journal, tasks: Vec<Task>, query: Query) -> Results {
             };
             let entries: Vec<_> = entries(&day.text).enumerate().collect();
             for (index, (heading, body)) in entries.into_iter().rev() {
+                let heading = crate::recovery::display_heading(heading.trim_end_matches(crate::pins::PIN));
                 if !matches(&format!("{heading}\n{body}"), &terms) {
                     continue;
                 }

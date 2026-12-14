@@ -46,7 +46,7 @@ await page.addInitScript(() => {
     for (let id = 1; id <= 12; id++) tasks.push({ ...sample, id, needs_review: true });
   }
   const data = {
-    status, task_workspace: { tasks, changes: [] }, list_days: [{ date, label: "Today" }],
+    recoveries: [], pinned_entries: [], status, task_workspace: { tasks, changes: [] }, list_days: [{ date, label: "Today" }],
     read_day: { text }, recent_days: [{ date, text }], take_workspace_view: null,
     due_reminders: [tasks[0]], tray_startup: false, fit_tray_menu: null,
     recording_elapsed: 3, overlay_current: { kind: "rec", title: "Dictating", hint: "Ctrl+Alt+J again to stop" },
@@ -59,11 +59,42 @@ await page.addInitScript(() => {
       { kind: "journal", date, excerpt: "Walk by the river" }, { kind: "task", ...tasks[1] },
     ] },
   };
+  window.calls = [];
+  if (location.search === "?planning") {
+    data.recoveries = ["2026-12-13_09-42-17.wav"];
+    // Two seconds of synthetic mono PCM to exercise playback without a microphone.
+    const wav = new ArrayBuffer(64044);
+    const header = new DataView(wav);
+    for (const [offset, value] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]]) {
+      new Uint8Array(wav, offset, value.length).set(new TextEncoder().encode(value));
+    }
+    for (const [offset, value] of [[4, 64036], [16, 16], [20, 65537], [24, 16000], [28, 32000], [32, 1048578], [40, 64000]]) {
+      header.setUint32(offset, value, true);
+    }
+    data.recording_bytes = wav;
+    data.retry_recording = "Bring a pencil for the walk.";
+    tasks[0].deadline = "2026-12-12";
+    tasks[2].deadline = "2026-12-18";
+  }
   window.events = {};
   window.__TAURI__ = {
     window: { getCurrentWindow: () => ({ onResized: async () => {}, isMaximized: async () => false }) },
     event: { listen: async (key, handler) => { window.events[key] = handler; } },
-    core: { invoke: async name => {
+    core: { invoke: async (name, args) => {
+      window.calls.push({ name, args });
+      if (name === "plan_task") {
+        tasks.find(t => t.id === args.id).planned = args.add ? date : null;
+        return;
+      }
+      if (name === "save_day") {
+        data.pinned_entries = [{ date, index: 0, heading: text.split("\n")[0].slice(3), excerpt: text.split("\n")[1] }];
+        return data.read_day = { text: args.text };
+      }
+      if (name === "move_overdue" || name === "save_task") return;
+      if (name === "save_recovered") {
+        data.recoveries = [];
+        return "2026-12-13";
+      }
       if (!Object.hasOwn(data, name)) throw new Error("Missing fixture for " + name);
       return structuredClone(data[name]);
     } },
@@ -117,6 +148,51 @@ try {
     await snapshot("search-" + width);
     await page.click("#close-search");
     await page.waitForSelector("#workspace-search", { state: "hidden" });
+
+    await page.goto("https://journal.test/index.html?planning");
+    await page.click("#move-open");
+    assert.match(await page.textContent("#move-list"), /Deadline Dec 12 → Dec 15.*Reminder Dec 14 → Dec 15/);
+    await snapshot("move-" + width);
+    await page.click("#move-submit");
+    assert.equal(await page.evaluate(() => window.calls.find(c => c.name === "move_overdue").args.items.length), 1);
+    await page.click("#tasks-nav");
+    await page.click("#task-list [data-task-id='3'] button[aria-pressed=false]");
+    await page.click("#today-nav");
+    await page.waitForSelector("#planned-list [data-task-id='3']");
+    await page.click("#today-task");
+    assert.ok(await page.isChecked("#task-planned"));
+    await page.fill("#task-name", "Send illustrations");
+    await page.fill("#task-deadline", "2026-12-18");
+    await page.fill("#task-due", "2026-12-17T14:00");
+    await snapshot("editor-" + width);
+    assert.ok(await page.locator("#task-dialog").evaluate(el => el.scrollHeight <= el.clientHeight));
+    await page.click("#save-task");
+    const saved = await page.evaluate(() => window.calls.find(c => c.name === "save_task").args);
+    assert.equal(saved.deadline, "2026-12-18");
+    assert.equal(saved.due, "2026-12-17T14:00");
+    await page.click("#journal-nav");
+    await page.locator(".entry-actions button[aria-pressed=false]").first().click();
+    await page.click("#show-pins");
+    await page.waitForSelector("#pins-list button");
+    assert.match(await page.evaluate(() => window.calls.find(c => c.name === "save_day").args.text), /<!-- vj:pin -->/);
+    await page.click("#pins-list button");
+    await page.waitForSelector(".entry:focus");
+    await page.click("#review-nav");
+    await page.click(".recovery-card summary");
+    await page.click(".recovery-play");
+    await page.waitForSelector(".recovery-seek:enabled");
+    await page.click(".recovery-play");
+    await page.click(".recovery-retry");
+    assert.equal(await page.inputValue(".recovery-editor"), "Bring a pencil for the walk.");
+    await page.fill(".recovery-editor", "Bring a sketchbook for the walk.");
+    await page.evaluate(() => window.events["tasks-changed"]());
+    await snapshot("recovery-" + width);
+    const recoverySave = await page.locator(".recovery-save").boundingBox();
+    assert.ok(recoverySave.y + recoverySave.height <= height, "Save entry below fold");
+    await page.click(".recovery-save");
+    await page.waitForSelector(".recovery-card", { state: "detached" });
+    assert.equal(await page.evaluate(() => window.calls.find(c => c.name === "save_recovered").args.text),
+      "Bring a sketchbook for the walk.");
   }
 
   await open("index", 880, 520);

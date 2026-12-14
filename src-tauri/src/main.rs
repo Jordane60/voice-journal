@@ -11,6 +11,8 @@ mod audio;
 mod config;
 mod journal;
 mod search;
+mod recovery;
+mod pins;
 mod settings;
 mod tasks;
 mod transcribe;
@@ -129,6 +131,7 @@ fn make_status(st: &State) -> Status {
 }
 
 struct Job {
+    preview: Option<Sender<Result<String, String>>>,
     started: DateTime<Local>,
     audio: Vec<f32>,
     mode: Mode,
@@ -303,9 +306,10 @@ fn stop_recording(app: &AppHandle) {
     } else {
         overlay(app, "busy", "Waiting for speech model...", &model, true);
     }
-    if let Err(error) = st.jobs.lock().unwrap().send(Job { started, audio, mode }) {
+    if let Err(error) = st.jobs.lock().unwrap().send(Job { started, audio, mode, preview: None }) {
         st.pending.fetch_sub(1, Ordering::SeqCst);
         keep_audio(&st, &error.0);
+        tasks_changed(app);
         done_overlay(app, "Transcription unavailable", "Audio kept in _unsaved_audio", false);
     }
     refresh(app);
@@ -422,6 +426,12 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
             }
             None => Err(anyhow::anyhow!("speech model not loaded")),
         };
+        if let Some(reply) = job.preview.as_ref() {
+            let _ = reply.send(result.map_err(|e| e.to_string()));
+            st.pending.fetch_sub(1, Ordering::SeqCst);
+            refresh(&app);
+            continue;
+        }
         match result {
             Ok(text) if !text.is_empty() => {
                 let label = st.cfg.label_entries.then_some(match job.mode {
@@ -482,6 +492,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
                     Err(e) => {
                         log(&format!("Could not write journal: {e}"));
                         keep_audio(&st, &job);
+                        tasks_changed(&app);
                         done_overlay(&app, "Could not save entry", &e.to_string(), false);
                     }
                 }
@@ -493,6 +504,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
             Err(e) => {
                 log(&format!("Transcription failed: {e:#}"));
                 keep_audio(&st, &job);
+                tasks_changed(&app);
                 done_overlay(&app, "Transcription failed", "Audio kept in _unsaved_audio", false);
             }
         }
@@ -521,7 +533,7 @@ fn capture_overlay(app: &AppHandle, title: &str, hint: &str, ok: bool, label: &'
 fn keep_audio(st: &State, job: &Job) {
     let dir = st.journal.dir.join("_unsaved_audio");
     let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join(format!("{}.wav", job.started.format("%Y-%m-%d_%H-%M-%S")));
+    let path = dir.join(format!("{}.wav", job.started.format("%Y-%m-%d_%H-%M-%S_%9f")));
     let pcm: Vec<u8> = job
         .audio
         .iter()
@@ -895,8 +907,22 @@ fn parse_due(due: Option<&str>) -> Result<Option<DateTime<Local>>, String> {
 }
 
 #[tauri::command]
-fn save_task(app: AppHandle, id: Option<u64>, title: String, due: Option<String>, repeat: Option<tasks::Repeat>) -> Result<(), String> {
-    state(&app).tasks.save(id, &title, parse_due(due.as_deref())?, repeat)?;
+fn save_task(app: AppHandle, id: Option<u64>, title: String, due: Option<String>, deadline: Option<chrono::NaiveDate>, planned: Option<bool>, repeat: Option<tasks::Repeat>) -> Result<(), String> {
+    state(&app).tasks.save_details(id, &title, parse_due(due.as_deref())?, repeat, deadline, planned)?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn plan_task(app: AppHandle, id: u64, add: bool) -> Result<(), String> {
+    state(&app).tasks.plan(id, add)?;
+    tasks_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn move_overdue(app: AppHandle, items: Vec<tasks::Move>, date: chrono::NaiveDate) -> Result<(), String> {
+    state(&app).tasks.reschedule(items, date, Local::now())?;
     tasks_changed(&app);
     Ok(())
 }
@@ -1172,6 +1198,13 @@ fn main() {
             save_day,
             task_workspace,
             save_task,
+            plan_task,
+            move_overdue,
+            recovery::recoveries,
+            recovery::recording_bytes,
+            recovery::retry_recording,
+            recovery::save_recovered,
+            pins::pinned_entries,
             complete_task,
             snooze_task,
             resolve_change,

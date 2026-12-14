@@ -1,0 +1,68 @@
+/* Shared planning controls */
+.tool-heading, .task-section, .recovery-tools, .recovery-player, .recovery-card summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.task-section .text-button, #move-open, #show-pins { font-size: 12px; color: var(--accent); }
+.task-section .text-button { margin-bottom: 8px; }
+#move-open { padding: 1px 4px; font-weight: 500; }
+#overdue-count { margin-left: 0; }
+#move-open { margin-left: auto; }
+#task-dialog { width: min(480px, 92vw); }
+.date-pair { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(120px, 1fr); gap: 14px; }
+.date-pair input, .date-pair select { min-width: 0; }
+.date-pair .check-line, #move-list label {
+  display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 500;
+}
+.date-pair .check-line { align-self: end; margin: 0; padding: 8px 0; }
+dialog input[type="checkbox"] { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--accent); }
+#move-dialog, #pins-dialog { width: min(480px, 90vw); }
+#move-form > .muted { font-size: 13px; margin: 10px 0; }
+#move-list, #pins-list { max-height: 46vh; overflow: auto; }
+#move-list label { margin: 0; padding: 12px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#move-list small, #pins-list small { display: block; color: var(--muted); margin-top: 3px; }
+#move-list label:has(:checked) small, #pins-list small { color: var(--accent); }
+#move-error:empty, .recovery-status:empty, #recovery-notice:empty, #recovery-error:empty { display: none; }
+#show-pins { align-self: flex-start; margin: -3px 0 6px; }
+.entry-actions button[aria-pressed=true] { color: var(--accent); background: #ace9c011; }
+.tool-heading { margin-bottom: 12px; }
+.tool-heading h2 { margin: 0; }
+#pins-list button {
+  display: block; width: 100%; padding: 12px; text-align: left; overflow-wrap: anywhere; margin-bottom: 6px;
+}
+#pins-list small { margin: 0 0 4px; }
+.recovery-card {
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); margin-bottom: 12px;
+}
+.recovery-card summary { justify-content: flex-start; cursor: pointer; }
+.recovery-card summary::after { content: "+"; color: var(--accent); font-size: 18px; }
+.recovery-card[open] summary::after { content: "−"; }
+.recovery-date { margin-left: auto; color: var(--muted); font-size: 13px; }
+.recovery-body { display: grid; gap: 12px; margin-top: 16px; }
+.recovery-card .glyph, #recovery-notice { color: var(--accent); }
+.recovery-player { background: #0002; border-radius: 10px; padding: 8px; }
+.recovery-player input { flex: 1; padding: 0; accent-color: var(--accent); }
+.recovery-play { min-width: 70px; }
+.recovery-clock { font-variant-numeric: tabular-nums; }
+.recovery-tools p, .recovery-clock, .recovery-status { font-size: 13px; color: var(--muted); margin: 0; }
+.recovery-editor {
+  width: 100%; resize: vertical; font: inherit; line-height: 1.5; color: var(--text);
+  border: 1px solid var(--line); background: #0002; border-radius: 8px; padding: 10px;
+}
+.recovery-editor:focus-visible, .recovery-card summary:focus-visible { outline: 2px solid var(--accent); }
+.recovery-save { flex: none; }
+@media (max-height: 520px) {
+  #task-dialog, #move-dialog { padding: 14px 18px; max-height: 96vh; }
+  #task-dialog h2, #move-title { margin-bottom: 4px; }
+  #task-form label, #move-form > label { margin-top: 6px; }
+  #task-form .dialog-actions, #move-form .dialog-actions { margin-top: 6px; }
+  #move-list { max-height: 28vh; }
+}
+
+@media (max-height: 520px) {
+  #review-view:has(.recovery-card[open]) .view-header p { display: none; }
+  .recovery-card { padding: 9px 12px; }
+  .recovery-body { gap: 7px; margin-top: 7px; }
+  .recovery-player { padding: 4px; }
+  .recovery-card button { padding-block: 5px; }
+  .recovery-editor { height: 64px; padding: 6px 9px; }
+}
