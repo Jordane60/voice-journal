@@ -21,16 +21,16 @@
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>Voice Journal</div>
     <button id="record" class="primary"><svg class="glyph" aria-hidden="true"><use href="icons.svg#mic"/></svg><svg class="glyph" aria-hidden="true"><use href="icons.svg#stop"/></svg><span id="record-label">Dictate</span><kbd id="record-key" hidden></kbd></button>
-    <button id="global-search"><svg class="glyph" aria-hidden="true"><use href="icons.svg#search"/></svg>Search <kbd>Ctrl+K</kbd></button>
+    <button id="global-search" title="Search (Ctrl+K)"><svg class="glyph" aria-hidden="true"><use href="icons.svg#search"/></svg>Search <kbd>Ctrl+K</kbd></button>
     <nav class="workspace-nav" aria-label="Workspace">
-      <button id="today-nav" aria-current="page"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Today</button>
-      <button id="journal-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Journal</button>
-      <button id="tasks-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#tasks"/></svg>Tasks <span id="tasks-count" class="count" hidden></span></button>
-      <button id="review-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#review"/></svg>Review <span id="review-count" class="count" hidden></span></button>
+      <button id="today-nav" title="Today" aria-current="page"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Today</button>
+      <button id="journal-nav" title="Journal"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Journal</button>
+      <button id="tasks-nav" title="Tasks"><svg class="glyph" aria-hidden="true"><use href="icons.svg#tasks"/></svg>Tasks <span id="tasks-count" class="count" hidden></span></button>
+      <button id="review-nav" title="Review"><svg class="glyph" aria-hidden="true"><use href="icons.svg#review"/></svg>Review <span id="review-count" class="count" hidden></span></button>
     </nav>
     <div class="sidebar-footer">
-      <button id="settings-nav"><svg class="glyph" aria-hidden="true"><use href="icons.svg#settings"/></svg> Settings</button>
-      <button id="folder"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Journal folder</button>
+      <button id="settings-nav" title="Settings"><svg class="glyph" aria-hidden="true"><use href="icons.svg#settings"/></svg> Settings</button>
+      <button id="folder" title="Journal folder"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Journal folder</button>
       <div id="status" class="muted" role="status"></div>
     </div>
   </aside>
@@ -146,13 +146,13 @@
             <button id="test-reminder" type="button">Show test reminder</button>
             <p id="test-reminder-status" class="muted" role="status"></p>
           </section>
-          <footer class="settings-footer">
-            <p id="settings-status" class="muted" role="status"></p>
-            <button id="restart-settings" type="button" hidden>Restart to apply</button>
-            <button id="save-settings" class="primary" disabled>Save settings</button>
-          </footer>
         </form>
       </div>
+      <footer class="settings-footer">
+        <p id="settings-status" class="muted" role="status"></p>
+        <button id="restart-settings" type="button" hidden>Restart to apply</button>
+        <button id="save-settings" form="settings-form" class="primary" disabled>Save settings</button>
+      </footer>
     </section>
     <section id="journal-view" class="view" aria-labelledby="day-title" hidden>
       <div class="journal-layout">
@@ -161,7 +161,7 @@
             <h2>History</h2>
             <button id="jump-today" class="text-button">Today</button>
           </div>
-          <input id="search" type="search" placeholder="Search your journal" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
+          <input id="search" type="search" placeholder="Search entries" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
           <p id="count" class="muted" hidden></p>
           <nav id="days" aria-label="Journal days"></nav>
         </aside>
@@ -172,9 +172,9 @@
               <span id="day-context" class="muted"></span>
               <button id="newer-day" aria-label="Next day with entries" title="Next day">›</button>
             </nav>
-            <h1 id="day-title">Journal</h1>
+            <p id="entry-count" class="muted"></p>
             <div class="journal-toolbar">
-              <p id="entry-count" class="muted"></p>
+              <h1 id="day-title">Journal</h1>
               <button id="write">+ Write entry</button>
             </div>
             <div id="journal-feedback" class="journal-feedback" hidden>
@@ -219,7 +219,11 @@
       <div class="scroll-content">
         <div class="task-content">
           <ul id="review-list" class="task-list"></ul>
-          <div id="review-empty" class="empty" hidden><h2>You're caught up</h2></div>
+          <div id="review-empty" class="empty" hidden>
+            <svg class="glyph" aria-hidden="true"><use href="icons.svg#check"/></svg>
+            <h2>You're caught up</h2>
+            <button id="review-today">Back to Today</button>
+          </div>
         </div>
       </div>
     </section>
