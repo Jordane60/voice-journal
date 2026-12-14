@@ -11,6 +11,12 @@
 - A small pill shows a timer and a rolling waveform of your microphone level.
   It changes to a processing animation during transcription and shows a preview
   once the entry is saved. It never takes focus.
+- **Today → Write** saves a typed journal entry without leaving Today. Use
+  Ctrl+Enter or Ctrl+S to save. Escape folds the editor. **Resume draft**
+  restores your text until you quit the app.
+- **Schedule** shows today's upcoming tasks first. If more than two tasks
+  are overdue, select **Show all** to see the rest. **Reschedule** previews
+  all overdue items, including those hidden in the shorter list.
 - The **Today** landscape follows your local clock, blending between dawn,
   daytime, sunset, twilight, and night. Turn off animation effects in Windows
   to keep the landscape and recording indicator still.
