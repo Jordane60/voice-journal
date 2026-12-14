@@ -84,7 +84,7 @@
             </section>
           </div>
           <section class="today-panel captures-panel" aria-labelledby="recent-title">
-            <div class="captures-heading"><h2 id="recent-title">Recent captures</h2><button id="see-journal" class="text-button">View journal ↗</button></div>
+            <div class="captures-heading"><h2 id="recent-title">Recent captures</h2><button id="see-journal" class="text-button">View journal<svg class="glyph" aria-hidden="true"><use href="icons.svg#forward"/></svg></button></div>
             <ul id="recent-list" class="task-list"></ul>
             <p id="recent-empty" class="muted" hidden>Dictate a thought or write an entry in your journal to get started.</p>
           </section>
@@ -168,7 +168,7 @@
             <h2>History</h2>
             <button id="jump-today" class="text-button">Today</button>
           </div>
-          <button id="show-pins" class="text-button">Pinned entries</button>
+          <button id="show-pins" class="text-button"><svg class="glyph" aria-hidden="true"><use href="icons.svg#pin"/></svg>Pinned entries</button>
           <input id="search" type="search" placeholder="Search entries" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
           <p id="count" class="muted" hidden></p>
           <nav id="days" aria-label="Journal days"></nav>
@@ -183,7 +183,7 @@
             <p id="entry-count" class="muted"></p>
             <div class="journal-toolbar">
               <h1 id="day-title">Journal</h1>
-              <button id="write">+ Write entry</button>
+              <button id="write"><svg class="glyph" aria-hidden="true"><use href="icons.svg#edit"/></svg><span>Write entry</span></button>
             </div>
             <div id="journal-feedback" class="journal-feedback" hidden>
               <p id="journal-status" role="status"></p>
@@ -204,7 +204,7 @@
           <h1 id="task-title">Tasks</h1>
           <p id="task-summary" class="muted"></p>
         </div>
-        <button id="new-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button>
+        <button id="new-task" class="primary"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button>
       </header>
       <div class="scroll-content">
         <div class="task-content">
