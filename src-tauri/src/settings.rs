@@ -137,7 +137,10 @@ pub async fn test_microphone(app: AppHandle, device: Option<String>) -> Result<M
         let st = state(&app);
         {
             let mode = st.mode.lock().unwrap();
-            if mode.is_some() || st.mic_testing.swap(true, Ordering::SeqCst) {
+            if mode.is_some()
+                || st.shutdown.lock().unwrap().is_some()
+                || st.mic_testing.swap(true, Ordering::SeqCst)
+            {
                 return Err("Finish the current recording or test first.".into());
             }
         }
@@ -179,17 +182,6 @@ pub fn reopen_marker() -> std::path::PathBuf {
 }
 
 #[tauri::command]
-pub fn restart_settings(app: AppHandle) -> Result<(), String> {
-    let st = state(&app);
-    let mode = st.mode.lock().unwrap();
-    if mode.is_some()
-        || st.mic_testing.load(Ordering::SeqCst)
-        || st.pending.load(Ordering::SeqCst) > 0
-    {
-        return Err("Finish recording, transcription, or the microphone test first.".into());
-    }
-    std::fs::write(reopen_marker(), b"").map_err(|e| e.to_string())?;
-    drop(mode);
-    app.request_restart();
-    Ok(())
+pub async fn restart_settings(app: AppHandle) -> Result<(), String> {
+    crate::shutdown::begin(&app, true)
 }

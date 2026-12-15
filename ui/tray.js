@@ -22,8 +22,9 @@ function focusAction(index) {
 
 function renderStatus(status) {
   const state = $("tray-status");
-  state.dataset.state = status.recording ? "recording" : status.testing_mic || status.pending || status.model ? "busy" : "ready";
-  state.textContent = status.testing_mic ? "Testing microphone…" : status.recording ? "Recording" : status.pending ? "Transcribing…" : status.model || "Ready to record";
+  state.dataset.state = status.audio_at_risk ? "warning" : status.recording ? "recording" : status.testing_mic || status.pending || status.model ? "busy" : "ready";
+  state.textContent = status.audio_at_risk ? "Audio backup failed" :
+    status.testing_mic ? "Testing microphone…" : status.recording ? "Recording" : status.pending ? "Transcribing…" : status.model || "Ready to record";
   state.title = state.textContent;
   $("tray-record").textContent = status.recording ? "Stop dictation" : "Start dictation";
   $("tray-record-icon").classList.toggle("recording", Boolean(status.recording));

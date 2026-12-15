@@ -43,6 +43,17 @@ body {
 }
 .workspace-window { flex-direction: column; overflow: hidden; }
 .workspace-frame { display: flex; flex: 1; min-height: 0; min-width: 0; }
+#backup-warning {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gap);
+  padding: 6px var(--gutter); border-bottom: 1px solid var(--line); color: var(--danger);
+  background: var(--surface);
+}
+.backup-card {
+  padding: 12px; margin-bottom: var(--gap); border: 1px solid var(--line);
+  border-radius: var(--panel-radius); overflow-wrap: anywhere;
+}
+.backup-card h2 { font: 400 20px/1.35 var(--book); }
+.backup-card .recovery-tools { flex-wrap: wrap; margin-top: var(--inset); }
 .window-titlebar {
   display: flex;
   flex: 0 0 40px;
@@ -313,6 +324,12 @@ main, .view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-
 .journal-feedback[data-state="saved"] { color: var(--accent); }
 .journal-feedback[data-state="error"] { color: var(--danger); }
 .journal-feedback button { flex: none; }
+.journal-feedback { flex-wrap: wrap; overflow-wrap: anywhere; }
+#journal-save-actions { display: flex; flex-wrap: wrap; gap: var(--inset); }
+#copy-unsaved-dialog textarea { width: 100%; margin-top: var(--inset); }
+#shutdown-dialog { max-height: calc(100% - 24px); }
+.shutdown-status { overflow-wrap: anywhere; }
+.shutdown-status:not(:empty) { margin-top: var(--inset); color: var(--warm); }
 #entries:empty { flex: none; padding-bottom: 0; }
 .entry, .preamble, .task-content { max-width: 904px; margin: 0 auto; }
 #entries .entry, #entries .preamble { max-width: calc(860px - 2 * var(--gutter)); }
@@ -659,7 +676,7 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .tray-header strong { font: 400 18px/1.2 var(--book); letter-spacing: -.02em; }
 .tray-header > div { min-width: 0; }
 #tray-status { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#tray-status[data-state="recording"] { color: var(--danger); }
+#tray-status:is([data-state="recording"], [data-state="warning"]) { color: var(--danger); }
 #tray-status[data-state="busy"] { color: var(--warm); }
 .tray-actions { display: grid; gap: 2px; }
 .tray-actions button {

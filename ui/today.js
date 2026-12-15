@@ -1,3 +1,6 @@
+let todaySave = null;
+let saveTodayDraft;
+
 // The draft stays in the workspace while switching views or folding the editor.
 (() => {
   const editor = $("today-editor");
@@ -34,10 +37,15 @@
       if (!save.disabled && !event.repeat) editor.requestSubmit();
     }
   };
-  editor.onsubmit = async event => {
-    event.preventDefault();
-    if (save.disabled) return;
-    note.focus();
+  saveTodayDraft = () => {
+    if (todaySave) return todaySave;
+    if (!note.value.trim()) return Promise.resolve(true);
+    todaySave = saveDraft().finally(() => { todaySave = null; });
+    return todaySave;
+  };
+
+  async function saveDraft() {
+    if (activeView === "today" && !editor.hidden && !shutdownLocked) note.focus();
     note.readOnly = save.disabled = write.disabled = true;
     status.classList.remove("error");
     status.textContent = "Saving…";
@@ -47,9 +55,11 @@
       status.textContent = "Ctrl + Enter to save";
       // The journal-changed listener refreshes recent entries after the write.
       editor.hidden = true;
+      return true;
     } catch (error) {
       status.textContent = String(error);
       status.classList.add("error");
+      return false;
     } finally {
       note.readOnly = write.disabled = false;
       update();
@@ -57,5 +67,24 @@
         (editor.hidden ? write : note).focus();
       }
     }
+  }
+
+  editor.onsubmit = event => {
+    event.preventDefault();
+    if (!save.disabled) saveTodayDraft();
   };
+
+  installShutdown({
+    label: "main",
+    wait: () => Promise.all([pendingSave, todaySave]),
+    drafts: () => [dirty && "Journal edits", note.value.trim() && "Today draft"].filter(Boolean),
+    save: async () => {
+      if (!await flushSave(true)) throw Error($("journal-status").textContent);
+      if (!await saveTodayDraft()) throw Error(status.textContent);
+    },
+    report: error => {
+      if (activeView === "settings") settingsMessage(String(error), true);
+      else taskError(String(error));
+    },
+  });
 })();

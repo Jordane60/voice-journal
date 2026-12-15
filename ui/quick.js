@@ -6,12 +6,13 @@ const hide = document.getElementById("hide");
 const message = document.getElementById("message");
 const hint = [...message.childNodes];
 const count = document.getElementById("word-count");
+let quickSave = null;
 
 function focusNote() {
   document.getElementById("quick-date").textContent = new Date().toLocaleDateString(undefined, {
     weekday: "short", month: "short", day: "numeric",
   });
-  note.focus();
+  if (!document.querySelector("dialog[open]")) note.focus();
 }
 
 function update() {
@@ -28,8 +29,14 @@ function fail(error) {
   note.focus();
 }
 
-async function submit() {
-  if (save.disabled || note.readOnly) return;
+function saveDraft(hideAfter = false) {
+  if (quickSave) return quickSave;
+  if (!note.value.trim()) return Promise.resolve(true);
+  quickSave = writeDraft(hideAfter).finally(() => { quickSave = null; });
+  return quickSave;
+}
+
+async function writeDraft(hideAfter) {
   note.readOnly = save.disabled = hide.disabled = true;
   message.classList.remove("error");
   message.textContent = "Saving…";
@@ -37,10 +44,12 @@ async function submit() {
     await core.invoke("save_quick_capture", { text: note.value.trim() });
     note.value = "";
     update();
-    await current.hide();
+    if (hideAfter && !document.querySelector("dialog[open]")) await current.hide();
+    return true;
   } catch (error) {
     save.disabled = !note.value.trim();
     fail(error);
+    return false;
   } finally {
     note.readOnly = hide.disabled = false;
   }
@@ -48,17 +57,28 @@ async function submit() {
 
 note.oninput = update;
 hide.onclick = () => current.hide().catch(fail);
-save.onclick = submit;
+save.onclick = () => saveDraft(true);
 document.addEventListener("keydown", event => {
+  if (document.querySelector("dialog[open]")) return;
   if (event.isComposing || event.keyCode === 229) return;
   if (event.key === "Escape") {
     event.preventDefault();
     hide.click();
   } else if (event.target === note && event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    if (!event.repeat) submit();
+    if (!event.repeat) saveDraft(true);
   }
 });
 events.listen("quick-focus", focusNote);
 window.addEventListener("focus", focusNote);
 focusNote();
+
+installShutdown({
+  label: "quick",
+  wait: () => quickSave,
+  drafts: () => note.value.trim() ? ["Quick capture draft"] : [],
+  save: async () => {
+    if (!await saveDraft()) throw Error(message.textContent);
+  },
+  report: fail,
+});

@@ -39,7 +39,7 @@ function taskError(message = "") {
 async function refreshTasks() {
   const request = ++taskRequest;
   try {
-    const [workspace] = await Promise.all([invoke("task_workspace"), refreshRecoveries()]);
+    const [workspace] = await Promise.all([invoke("task_workspace"), refreshRecoveries(), refreshFailedBackups()]);
     if (request === taskRequest) {
       tasks = workspace.tasks;
       changes = workspace.changes;
@@ -437,14 +437,15 @@ function changeReviewRow(change) {
 
 function renderReview() {
   const needsTime = tasks.filter((task) => !task.completed && task.needs_review);
-  const count = needsTime.length + changes.length + recoveryCount();
+  const reviewItems = needsTime.length + changes.length + recoveryCount();
+  const count = reviewItems + failedBackupCount();
   $("review-count").hidden = count === 0;
   $("review-count").textContent = count;
   $("review-count").classList.toggle("large", count > 9);
   $("review-nav").title = count ? `Review · ${count} pending` : "Review";
   $("review-nav").setAttribute("aria-label", $("review-nav").title);
-  $("today-review").hidden = count === 0;
-  $("today-review-label").textContent = `${count} ${count === 1 ? "capture needs" : "items need"} review`;
+  $("today-review").hidden = reviewItems === 0;
+  $("today-review-label").textContent = `${reviewItems} ${reviewItems === 1 ? "capture needs" : "items need"} review`;
   $("review-empty").hidden = count > 0;
   const rows = needsTime.map((task) => {
     const row = reviewCard(task.title, task.entry?.transcript || task.title, task.entry);

@@ -46,9 +46,9 @@ await page.addInitScript(() => {
     for (let id = 1; id <= 12; id++) tasks.push({ ...sample, id, needs_review: true });
   }
   const data = {
-    recoveries: [], pinned_entries: [], status, task_workspace: { tasks, changes: [] }, list_days: [{ date, label: "Today" }],
+    recoveries: [], unsaved_recordings: [], pinned_entries: [], status, task_workspace: { tasks, changes: [] }, list_days: [{ date, label: "Today" }],
     read_day: { text }, recent_days: [{ date, text }], take_workspace_view: null,
-    due_reminders: [tasks[0]], tray_startup: false, fit_tray_menu: null,
+    due_reminders: [tasks[0]], tray_startup: false, fit_tray_menu: null, shutdown_request: null,
     recording_elapsed: 3, overlay_current: { kind: "rec", title: "Dictating", hint: "Ctrl+Alt+J again to stop" },
     list_microphones: [], settings_state: {
       saved: { ...status, microphone: null, journal_folder: "D:/Example",
@@ -68,6 +68,10 @@ await page.addInitScript(() => {
   }
   if (location.search === "?test-reminder") {
     data.due_reminders.push({ id: 0, title: "Voice Journal reminder test", due: date + "T10:10:00-05:00" });
+  }
+  if (location.search === "?failures") {
+    data.unsaved_recordings = [{ name: "2026-12-14_09-40-00_123456789.wav", error: "Access is denied." }];
+    data.settings_state.restart_needed = true;
   }
   if (location.search === "?deadlines") {
     tasks[0].planned = date;
@@ -119,6 +123,24 @@ await page.addInitScript(() => {
     event: { listen: async (key, handler) => { window.events[key] = handler; } },
     core: { invoke: async (name, args) => {
       window.calls.push({ name, args });
+      if (name === "save_day" && window.journalError) throw Error("This day changed on disk.");
+      if (name === "shutdown_request") return window.shutdownRequest ?? null;
+      if (name === "show_shutdown_prompt") return;
+      if (name === "restart_settings") {
+        window.shutdownRequest = { id: 1, target: "main", restart: true };
+        return window.events["shutdown-changed"]();
+      }
+      if (name === "answer_shutdown") {
+        window.shutdownRequest = null;
+        return window.events["shutdown-changed"]();
+      }
+      if (name === "resolve_unsaved_recording") {
+        if (args.action === "export") return false;
+        if (!window.backupWritable) throw Error("Backup folder is still unavailable.");
+        data.unsaved_recordings = [];
+        data.recoveries = [args.name];
+        return true;
+      }
       if (name === "dismiss_reminder") {
         const task = tasks.find(t => t.id === args.id && t.due === args.due);
         if (task) task.reminded = true;
@@ -175,7 +197,7 @@ async function open(name, width, height) {
 }
 
 async function snapshot(name) {
-  const overflow = await page.evaluate(() => [...document.querySelectorAll("body, main, .view, .scroll-content, .sidebar, .task-row, .settings-card, .reminder-actions, .tray-actions, .capture-pill")]
+  const overflow = await page.evaluate(() => [...document.querySelectorAll("body, main, dialog, .view, .scroll-content, .sidebar, .task-row, .settings-card, .reminder-actions, .tray-actions, .capture-pill")]
     .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
     .map(el => el.id || el.className || el.tagName));
   await page.screenshot({ path: output + "/" + name + ".png", animations: "disabled", omitBackground: true });
@@ -314,6 +336,78 @@ try {
     await page.click("#tasks-nav");
     assert.equal(await page.locator("#task-list [data-task-id='1']").count(), 1);
 
+    await page.goto("https://journal.test/index.html?failures");
+    await page.click("#open-backup-review");
+    await page.waitForSelector(".backup-card");
+    await page.getByRole("button", { name: "Save WAV as…" }).click();
+    await page.getByRole("button", { name: "Retry backup" }).click();
+    await page.waitForFunction(() => document.querySelector(".backup-card").textContent.includes("still unavailable"));
+    assert.equal(await page.isVisible("#review-empty"), false);
+    await page.locator("#review-view .scroll-content").evaluate(el => { el.scrollTop = 0; });
+    await snapshot("backup-failed-" + width);
+    await page.evaluate(() => { window.backupWritable = true; });
+    await page.getByRole("button", { name: "Retry backup" }).click();
+    await page.waitForSelector(".recovery-card");
+    assert.equal(await page.isVisible("#backup-warning"), false);
+
+    await page.click("#journal-nav");
+    const revised = "Unsaved edits stay available.";
+    await page.evaluate(() => {
+      window.journalError = true;
+      navigator.clipboard.writeText = async text => { window.copied = text; };
+    });
+    await page.locator(".entry .body").first().fill(revised);
+    await page.keyboard.press("Control+s");
+    await page.waitForSelector("#journal-save-actions:visible");
+    await page.click("#copy-unsaved");
+    assert.match(await page.evaluate(() => window.copied), /Unsaved edits stay available/);
+    await snapshot("journal-save-failed-" + width);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw Error("Clipboard denied"); };
+    });
+    await page.click("#copy-unsaved");
+    const manualCopy = page.locator("#copy-unsaved-dialog textarea");
+    assert.match(await manualCopy.inputValue(), /Unsaved edits stay available/);
+    assert.equal(await manualCopy.evaluate(el => el.selectionEnd - el.selectionStart), (await manualCopy.inputValue()).length);
+    await page.keyboard.press("Escape");
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.click("#reload-day");
+    assert.equal(await page.locator(".entry .body").first().textContent(), revised);
+    await page.evaluate(() => { window.journalError = false; });
+    await page.click("#retry-day");
+    await page.waitForFunction(() => document.querySelector("#journal-status")?.textContent === "Saved");
+    await page.evaluate(() => { window.journalError = true; });
+    await page.locator(".entry .body").first().fill("Changes I will discard");
+    await page.keyboard.press("Control+s");
+    await page.waitForSelector("#reload-day:visible");
+    page.once("dialog", dialog => dialog.accept());
+    await page.click("#reload-day");
+    await page.waitForFunction(() => document.querySelector("#journal-status")?.textContent === "Reloaded");
+    assert.equal(await page.locator(".entry .body").first().textContent(), revised);
+
+    await page.locator(".entry .body").first().fill("Keep this journal correction");
+    await page.click("#today-nav");
+    await page.click("#today-write");
+    await page.fill("#today-note", "Keep this hidden Today draft");
+    await page.keyboard.press("Escape");
+    await page.click("#settings-nav");
+    await page.click("#restart-settings");
+    await page.waitForSelector("#shutdown-dialog button:enabled");
+    assert.equal(await page.textContent(".shutdown-drafts"), "Journal edits and Today draft");
+    assert.equal(await page.locator("#shutdown-dialog button:focus").textContent(), "Cancel");
+    await snapshot("restart-drafts-" + width);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#shutdown-dialog", { state: "hidden" });
+    assert.equal(await page.inputValue("#today-note"), "Keep this hidden Today draft");
+    await page.click("#restart-settings");
+    await page.locator("#shutdown-dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector(".shutdown-status")?.textContent.includes("changed on disk"));
+    assert.equal(await page.evaluate(() => window.calls.filter(call => call.name === "answer_shutdown").length), 1);
+    await page.evaluate(() => { window.journalError = false; });
+    await page.locator("#shutdown-dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector("#shutdown-dialog", { state: "hidden" });
+    assert.equal(await page.inputValue("#today-note"), "");
+    assert.equal(await page.evaluate(() => window.calls.find(c => c.name === "save_quick_capture").args.text), "Keep this hidden Today draft");
   }
 
   for (const [width, height] of [[1080, 740], [700, 420]]) {
@@ -463,6 +557,26 @@ try {
   assert.deepEqual(await page.evaluate(() => window.calls.slice(-2)), [
     { name: "save_quick_capture", args: { text: draft } }, { name: "hide" },
   ]);
+  await page.fill("#note", draft);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.shutdownRequest = { id: 2, target: "quick", restart: false };
+    return window.events["shutdown-changed"]();
+  });
+  await page.waitForSelector("#shutdown-dialog button:enabled");
+  assert.equal(await page.textContent(".shutdown-drafts"), "Quick capture draft");
+  await snapshot("quick-quit-draft");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#shutdown-dialog", { state: "hidden" });
+  assert.equal(await page.inputValue("#note"), draft);
+  const savesBeforeDiscard = await page.evaluate(() => window.calls.filter(c => c.name === "save_quick_capture").length);
+  await page.evaluate(() => {
+    window.shutdownRequest = { id: 3, target: "quick", restart: true };
+    return window.events["shutdown-changed"]();
+  });
+  await page.locator("#shutdown-dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.name === "save_quick_capture").length), savesBeforeDiscard);
+  assert.deepEqual(await page.evaluate(() => window.calls.findLast(c => c.name === "answer_shutdown").args), { id: 3, proceed: true });
 
   await open("reminder", 364, 204);
   await page.waitForSelector("#complete-reminder:enabled");
@@ -503,9 +617,12 @@ try {
   await page.click("#capture-action");
   assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), { name: "open_capture_result", args: { generation: 2 } });
   await page.evaluate(() => window.events.overlay({ payload: { kind: "done", generation: 3,
-    ok: false, title: "Couldn’t transcribe", hint: "Recording saved for recovery" } }));
+    ok: false, title: "Couldn’t transcribe", hint: "Recording saved for recovery", action: { label: "Open Review" } } }));
   assert.ok(await page.isVisible(".capture-mark .glyph"));
   await snapshot("recording-error");
+  await page.evaluate(() => window.events.overlay({ payload: { kind: "done", generation: 4,
+    ok: false, title: "Couldn’t transcribe", hint: "Backup failed. Audio is held in memory.", action: { label: "Open Review" } } }));
+  await snapshot("recording-backup-failed");
 
   await open("tray", 284, 430);
   await page.waitForSelector("#tray-record");
@@ -522,6 +639,10 @@ try {
     { name: "tray_action", args: { action: "quick" } });
   await page.evaluate(() => window.events.status({ payload: { recording: true, toggle_hotkey: "Ctrl+Shift+Alt+J" } }));
   assert.equal(await page.textContent("#tray-record"), "Stop dictation");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.calls.findLast(call => call.name === "tray_action")),
+    { name: "tray_action", args: { action: "quit" } });
   assert.deepEqual(errors, []);
   console.log("UI checks passed. Screenshots in " + output);
 } catch (error) {

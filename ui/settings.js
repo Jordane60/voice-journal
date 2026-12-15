@@ -189,10 +189,6 @@ settingsForm.onsubmit = async (event) => {
 };
 
 $("restart-settings").onclick = async () => {
-  if (!await flushSave()) {
-    settingsMessage("Resolve the unsaved journal edit before restarting.", true);
-    return;
-  }
   try {
     await invoke("restart_settings");
   } catch (error) {
