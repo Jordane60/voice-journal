@@ -48,7 +48,8 @@ this PC while Voice Journal is running.
 
 - **Today** lets you write alongside your schedule. Add an untimed
   task for the day or preview new dates for several overdue tasks at once.
-- **Journal** lets you edit a passage, pin an entry, or type a new note.
+- **Journal** marks saved days on a [calendar](docs/guide.md#calendar-and-reading).
+  Choose **Focus** to hide history, enlarge the text, and keep editing.
 - **Tasks** keeps deadlines separate from alerts. A report can be due Friday
   with a reminder on Thursday.
 - **Review** lets you confirm uncertain times or recover a failed recording.
