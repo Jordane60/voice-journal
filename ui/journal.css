@@ -1,0 +1,70 @@
+/* Seven evenly spaced dates, with a separate marker for the selected page. */
+.journal-history { flex-basis: clamp(216px, 23vw, 268px); padding: 18px 15px 10px; }
+.history-header h2 { font: 400 21px/1.2 var(--book); letter-spacing: -.02em; padding: 0; }
+#toggle-calendar { margin-left: auto; padding: 4px; line-height: 1; }
+#jump-today { font-size: var(--small); }
+#calendar { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+.month-controls { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+.month-controls button { font: 20px/1 var(--ui); min-width: 27px; padding: 2px 4px 4px; }
+.month-controls button:disabled { opacity: .32; }
+#month-label { font-size: 14px; font-weight: 600; text-align: center; margin: 0; }
+#month-days, #weekdays {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+#weekdays { margin: 7px 0 3px; font-size: 11px; color: var(--muted); }
+#month-days > * {
+  display: grid; place-items: center; height: 32px;
+  color: #839188; font-size: 13px; line-height: 1;
+}
+#month-days button {
+  position: relative; background: transparent; color: var(--text);
+  font-weight: 600; padding: 0; border: 0; border-radius: var(--control-radius);
+}
+#month-days button:hover { background: var(--wash); }
+#month-days .has-entry::after {
+  content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px;
+  border-radius: 50%; background: var(--warm);
+}
+#month-days [aria-current=date] { box-shadow: inset 0 0 0 1px var(--accent); }
+#month-days [aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+#month-days [aria-pressed=true]::after { background: currentColor; }
+#month-days button:focus-visible { outline-offset: -2px; outline-color: var(--warm); }
+#show-pins { margin: 9px 0 0 -5px; }
+#days { margin-top: 5px; min-height: 0; }
+#days button { min-height: 31px; }
+.history-month h3 { font-size: var(--small); font-weight: 500; margin-bottom: 8px; }
+.journal-header { grid-template-columns: auto 1fr auto; gap: 0 10px; }
+#focus-reader {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--small); padding: 5px 7px;
+}
+#focus-reader[aria-pressed=true] { background: var(--wash); color: var(--accent); }
+#focus-reader .glyph { width: 16px; height: 16px; }
+.journal-toolbar { margin-top: 14px; }
+.journal-reader { --measure: 760px; }
+.journal-header { max-width: calc(var(--measure) + 2 * var(--gutter)); }
+#entries .entry, #entries .preamble { max-width: var(--measure); }
+.entry .body { font-size: clamp(17px, 1.7vw, 19px); line-height: 1.65; }
+#history[hidden] + .journal-reader { --measure: 690px; }
+#history[hidden] + .journal-reader .body { font-size: clamp(18px, 2vw, 21px); line-height: 1.75; }
+@media (max-width: 880px) {
+  .journal-history { flex-basis: 204px; padding-inline: 10px; }
+  .journal-header { column-gap: 6px; }
+  #month-days > * { height: 28px; }
+  #month-days .has-entry::after { bottom: 2px; }
+  #day-title { font-size: 27px; }
+}
+@media (max-height: 610px) {
+  .journal-history { padding-block: 9px; overflow-y: auto; }
+  .history-header { margin-bottom: 6px; }
+  #calendar { padding-block: 6px; }
+  #weekdays { margin: 1px 0; }
+  #month-days > * { height: 26px; }
+  #month-days .has-entry::after { bottom: 2px; width: 3px; height: 3px; }
+  #show-pins { margin-top: 4px; }
+  #calendar:not([hidden]) ~ #days { display: none; }
+  .entry { padding: 10px 0 14px; }
+  .journal-toolbar { margin-top: 7px; }
+  .entry .body { margin-top: 1px; }
+}
