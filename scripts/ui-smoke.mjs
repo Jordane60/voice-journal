@@ -89,12 +89,31 @@ await page.addInitScript(() => {
       tasks.push({ id: i + 4, completed: false, title, due: date + "T09:" + (10 + i) + ":00-05:00" });
     }
   }
+  const archive = new Map();
+  if (location.search === "?calendar") {
+    archive.set(date, text);
+    for (const day of ["2026-12-13", "2026-12-10", "2026-12-09", "2026-12-05", "2026-12-02",
+      "2026-10-31", "2026-10-03", "2024-02-29"]) {
+      archive.set(day, "## 8:15 AM · typed\n" + (day === "2024-02-29" ? "Leap day walk." : "Morning notes for " + day));
+    }
+  }
   window.events = {};
   window.__TAURI__ = {
     window: { getCurrentWindow: () => ({ hide: async () => window.calls.push({ name: "hide" }), onResized: async () => {}, isMaximized: async () => false }) },
     event: { listen: async (key, handler) => { window.events[key] = handler; } },
     core: { invoke: async (name, args) => {
       window.calls.push({ name, args });
+      if (archive.size) {
+        if (name === "list_days") return [...archive].filter(([, body]) =>
+          body.toLowerCase().includes(args.query.toLowerCase())).map(([key]) => ({
+            date: key, label: key === date ? "Today" : key === "2026-12-13" ? "Yesterday" : key,
+          }));
+        if (name === "read_day") return { text: archive.get(args.date) };
+        if (name === "save_day") {
+          archive.set(args.date, args.text);
+          return { text: args.text };
+        }
+      }
       if (name === "save_quick_capture") {
         if (window.writeError) throw new Error("Cannot write to the journal folder.");
         data.read_day.text += "\n## 10:10 AM · typed\n" + args.text;
@@ -249,6 +268,56 @@ try {
 
   for (const [width, height] of [[1080, 740], [700, 420]]) {
     await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(new Date("2026-12-14T10:10:00-05:00"));
+    await page.goto("https://journal.test/index.html?calendar");
+    await page.click("#journal-nav");
+    await page.waitForSelector("#month-days [aria-pressed=true]");
+    assert.equal(await page.locator("#month-days .has-entry").count(), 6);
+    await snapshot("calendar-" + width);
+    await page.click("#focus-reader");
+    assert.equal(await page.isVisible("#history"), false);
+    await snapshot("reading-" + width);
+    await page.keyboard.press("Escape");
+    await page.locator(".entry .body").first().fill("An edit before switching days.");
+    await page.click("#month-days [data-date='2026-12-10']");
+    await page.waitForSelector("#month-days [data-date='2026-12-10'][aria-pressed=true]");
+    assert.match(await page.textContent(".entry .body"), /2026-12-10/);
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.date), "2026-12-13");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#month-days [data-date='2026-12-13'][aria-pressed=true]");
+    await page.click("#month-prev");
+    assert.equal(await page.textContent("#month-label"), "October 2026");
+    assert.equal(await page.textContent("#day-title"), "December 13");
+    await page.click("#month-prev");
+    assert.equal(await page.locator("#month-days > *").count(), 29);
+    await page.click("#month-days [data-date='2024-02-29']");
+    await page.waitForSelector("#month-days [aria-pressed=true]");
+    assert.equal(await page.textContent(".entry .body"), "Leap day walk.");
+    await page.click("#jump-today");
+    await page.waitForSelector("#month-days [aria-current=date][aria-pressed=true]");
+    assert.equal(await page.locator(".entry .body").first().textContent(), "An edit before switching days.");
+    await page.click("#toggle-calendar");
+    await page.waitForSelector("#days:visible");
+    await page.click("#toggle-calendar");
+    await page.click("#focus-reader");
+    await page.keyboard.press("Control+f");
+    await page.fill("#search", "leap day");
+    await page.waitForSelector("#days [data-date='2024-02-29'][aria-current=date]");
+    assert.equal(await page.isVisible("#calendar"), false);
+    await page.fill("#search", "");
+    await page.waitForSelector("#calendar:visible");
+    assert.equal(await page.textContent("#month-label"), "February 2024");
+    await page.click("#jump-today");
+    await page.waitForSelector("#month-days [aria-current=date][aria-pressed=true]");
+    await page.locator(".entry .body").first().focus();
+    await page.clock.setFixedTime(new Date("2026-12-15T00:01:00-05:00"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForSelector("#month-days [data-date='2026-12-15'][aria-current=date]");
+    assert.equal(await page.textContent("#day-context"), "Monday");
+    assert.equal(await page.locator(".entry .body:focus").textContent(), "An edit before switching days.");
+    assert.equal(await page.locator("#month-days [aria-current=date].has-entry").count(), 0);
+
     await page.clock.setFixedTime(new Date("2026-12-14T17:00:00-05:00"));
     await page.goto("https://journal.test/index.html?busy");
     await page.waitForSelector("#expand-overdue:visible");

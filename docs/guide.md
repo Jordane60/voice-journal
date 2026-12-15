@@ -38,6 +38,21 @@ Entries are plain files, one per day:
 Call the bank about the card.
 ```
 
+## Calendar and reading
+
+In **Journal**, a dot marks each day with a journal file. The filled date
+is the page you're reading. An outline marks today. Use the month arrows to
+browse months with saved days or return to the current month. Browsing leaves
+your page open until you choose a date. **Today** jumps straight back to today.
+
+Tab into the calendar, then use Left or Right to move between available dates.
+Home and End jump to the first and last available dates in the month.
+Press Enter to open the selected day. The list button beside **History** switches
+to a scrolling list. Search also uses the list.
+
+Choose **Focus** to hide history and enlarge the text. You can still edit,
+pin, and copy entries. Escape restores history, and Ctrl+F opens search.
+
 ## Tasks and reminders
 
 In **Settings → Voice tasks**, choose **Keyword** (default) to require a saved

@@ -6,6 +6,7 @@
   <title>Voice Journal</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="planning.css">
+  <link rel="stylesheet" href="journal.css">
 </head>
 <body class="workspace-window">
   <header id="window-titlebar" class="window-titlebar" hidden>
@@ -182,10 +183,20 @@
         <aside id="history" class="journal-history" aria-label="Journal history">
           <div class="history-header">
             <h2>History</h2>
+            <button id="toggle-calendar" class="text-button" aria-controls="calendar" aria-expanded="true" title="Show list only" aria-label="Show list only"><svg class="glyph" aria-hidden="true"><use href="icons.svg#list"/></svg></button>
             <button id="jump-today" class="text-button">Today</button>
           </div>
-          <button id="show-pins" class="text-button"><svg class="glyph" aria-hidden="true"><use href="icons.svg#pin"/></svg>Pinned entries</button>
           <input id="search" type="search" placeholder="Search entries" aria-label="Search journal entries" autocomplete="off" spellcheck="false">
+          <section id="calendar" aria-label="Journal calendar">
+            <div class="month-controls">
+              <button class="text-button" id="month-prev" aria-label="Previous month with entries" title="Previous month with entries">‹</button>
+              <h3 id="month-label" aria-live="polite"></h3>
+              <button class="text-button" id="month-next" aria-label="Next available month" title="Next available month">›</button>
+            </div>
+            <div id="weekdays" aria-hidden="true"></div>
+            <div id="month-days" role="group" aria-labelledby="month-label"></div>
+          </section>
+          <button id="show-pins" class="text-button"><svg class="glyph" aria-hidden="true"><use href="icons.svg#pin"/></svg>Pinned entries</button>
           <p id="count" class="muted" hidden></p>
           <nav id="days" aria-label="Journal days"></nav>
         </aside>
@@ -197,6 +208,7 @@
               <button id="newer-day" aria-label="Next day with entries" title="Next day">›</button>
             </nav>
             <p id="entry-count" class="muted"></p>
+            <button id="focus-reader" class="text-button" aria-pressed="false" title="Hide history for focused reading"><svg class="glyph" aria-hidden="true"><use href="icons.svg#reader"/></svg>Focus</button>
             <div class="journal-toolbar">
               <h1 id="day-title">Journal</h1>
               <button id="write"><svg class="glyph" aria-hidden="true"><use href="icons.svg#edit"/></svg><span>Write entry</span></button>
@@ -349,6 +361,7 @@
   </dialog>
   <script src="daylight.js"></script>
   <script src="titlebar.js"></script>
+  <script src="calendar.js"></script>
   <script src="app.js"></script>
   <script src="recovery.js"></script>
   <script src="tasks.js"></script>

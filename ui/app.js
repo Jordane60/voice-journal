@@ -97,7 +97,7 @@ async function loadDays() {
     days = [{ date: today(), label: "Today", empty: true }, ...days].sort((a, b) => b.date.localeCompare(a.date));
   }
   const scroll = els.days.scrollTop;
-  const focusDate = document.activeElement?.dataset.date;
+  const focusDate = els.days.contains(document.activeElement) && document.activeElement.dataset.date;
   const fragment = document.createDocumentFragment();
   let month = "";
   let group;
@@ -136,6 +136,7 @@ async function loadDays() {
 }
 
 function markActive() {
+  renderCalendar();
   for (const a of els.days.querySelectorAll("button[data-date]")) {
     if (a.dataset.date === current) a.setAttribute("aria-current", "date");
     else a.removeAttribute("aria-current");
@@ -173,8 +174,7 @@ async function openDay(date, { scrollEnd = false } = {}) {
   }
 }
 
-function render({ scrollEnd = false, freshFrom = -1 } = {}) {
-  staleFrom = -1;
+function updateDayHeading() {
   if (current) {
     const date = new Date(current + "T12:00:00");
     $("day-context").textContent = current === today() ? "Today" : date.toLocaleDateString(undefined, { weekday: "long" });
@@ -183,6 +183,11 @@ function render({ scrollEnd = false, freshFrom = -1 } = {}) {
     });
   }
   els.write.querySelector("span").textContent = current && current !== today() ? "Write today" : "Write entry";
+}
+
+function render({ scrollEnd = false, freshFrom = -1 } = {}) {
+  staleFrom = -1;
+  updateDayHeading();
   const frag = document.createDocumentFragment();
   const pre = (doc?.preamble || "").replace(/^# .*\n?/, "").trim();
   updateEntryCount();
@@ -458,6 +463,7 @@ els.search.oninput = () => {
 $("jump-today").onclick = async () => {
   clearTimeout(searchTimer);
   els.search.value = "";
+  monthShown = "";
   await loadDays();
   await openDay(today());
   els.days.querySelector('[aria-current="date"]')?.scrollIntoView({ block: "nearest" });
@@ -496,6 +502,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && !e.altKey && !document.querySelector("dialog[open]") && e.key.toLowerCase() === "f") {
     e.preventDefault();
     $("journal-nav").click();
+    setReaderFocus(false);
     els.search.focus();
   }
   if (!e.defaultPrevented && e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave(); }
@@ -516,6 +523,8 @@ listen("journal-changed", async (e) => {
 });
 
 // ---------------------------------------------------------------- start
+
+initCalendar();
 
 (async () => {
   const s = await invoke("status");
