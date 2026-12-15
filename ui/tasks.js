@@ -19,6 +19,7 @@ function setView(view) {
   if (activeView === "settings" && view !== "settings") leaveSettings();
   if (view !== "review") pauseRecording();
   activeView = view;
+  $("open-backup-review").hidden = view === "review";
   for (const name of ["today", "journal", "tasks", "review", "settings"]) {
     $(`${name === "tasks" ? "task" : name}-view`).hidden = name !== view;
     const button = $(`${name}-nav`);

@@ -16,7 +16,10 @@ function showBackupWarning(atRisk) {
   $("backup-warning").hidden = !atRisk;
 }
 
-$("open-backup-review").onclick = () => setView("review");
+$("open-backup-review").onclick = () => {
+  setView("review");
+  $("review-title").focus();
+};
 
 async function refreshFailedBackups() {
   const request = ++backupRequest;

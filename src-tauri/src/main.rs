@@ -1257,6 +1257,10 @@ fn main() {
                             tauri::async_runtime::spawn(async move { open_quick_capture(&app); });
                         } else if Some(sc) == st.journal_sc.as_ref() {
                             tauri::async_runtime::spawn(async move {
+                                // Quick capture may own the only visible quit prompt.
+                                if state(&app).shutdown.lock().unwrap().is_some() {
+                                    return;
+                                }
                                 if let Some(quick) = app.get_webview_window("quick") {
                                     let _ = quick.hide();
                                 }

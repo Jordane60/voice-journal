@@ -339,6 +339,8 @@ try {
     await page.goto("https://journal.test/index.html?failures");
     await page.click("#open-backup-review");
     await page.waitForSelector(".backup-card");
+    assert.equal(await page.isVisible("#open-backup-review"), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "review-title");
     await page.getByRole("button", { name: "Save WAV as…" }).click();
     await page.getByRole("button", { name: "Retry backup" }).click();
     await page.waitForFunction(() => document.querySelector(".backup-card").textContent.includes("still unavailable"));
