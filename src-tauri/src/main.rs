@@ -979,11 +979,6 @@ fn move_overdue(app: AppHandle, items: Vec<tasks::Move>, date: chrono::NaiveDate
 
 #[tauri::command]
 fn complete_task(app: AppHandle, id: u64, completed: bool) -> Result<(), String> {
-    if id == 0 {
-        *state(&app).test_reminder.lock().unwrap() = None;
-        reminder_changed(&app);
-        return Ok(());
-    }
     state(&app).tasks.complete(id, completed, Local::now())?;
     tasks_changed(&app);
     Ok(())
@@ -1039,16 +1034,19 @@ fn due_reminders(app: AppHandle) -> Result<Vec<ReminderItem>, String> {
 }
 
 #[tauri::command]
-fn dismiss_reminders(app: AppHandle, ids: Vec<u64>) -> Result<(), String> {
+fn dismiss_reminder(app: AppHandle, id: u64, due: DateTime<Local>) -> Result<(), String> {
     let st = state(&app);
-    if ids.contains(&0) {
-        *st.test_reminder.lock().unwrap() = None;
+    if id == 0 {
+        let mut test = st.test_reminder.lock().unwrap();
+        if *test == Some(due) {
+            *test = None;
+        }
+        drop(test);
         reminder_changed(&app);
+    } else {
+        st.tasks.dismiss(id, due, Local::now())?;
+        tasks_changed(&app);
     }
-    if ids.iter().any(|&id| id != 0) {
-        st.tasks.dismiss(&ids, Local::now())?;
-    }
-    tasks_changed(&app);
     Ok(())
 }
 
@@ -1287,7 +1285,7 @@ fn main() {
             resolve_change,
             remove_task,
             due_reminders,
-            dismiss_reminders,
+            dismiss_reminder,
             open_tasks_view,
             take_workspace_view,
             tray_action,

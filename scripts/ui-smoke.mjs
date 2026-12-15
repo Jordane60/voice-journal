@@ -63,7 +63,19 @@ await page.addInitScript(() => {
   window.calls = [];
   if (location.search === "?queue") {
     data.due_reminders = [{ ...tasks[0], deadline: date, repeat: "weekly",
-      title: "Return the illustrated field guide and renew the library membership before the weekend" }, tasks[1]];
+      title: "Return the illustrated field guide and renew the library membership before the weekend" },
+      { ...tasks[1], due: date + "T09:30:00-05:00" }];
+  }
+  if (location.search === "?test-reminder") {
+    data.due_reminders.push({ id: 0, title: "Voice Journal reminder test", due: date + "T10:10:00-05:00" });
+  }
+  if (location.search === "?deadlines") {
+    tasks[0].planned = date;
+    tasks[0].deadline = "2026-12-15";
+    tasks[2].planned = date;
+    tasks[2].deadline = "2026-12-13";
+    tasks.push({ id: 4, title: "Pick up the prints", due: date + "T09:15:00-05:00", deadline: "2026-12-13", completed: false });
+    tasks.push({ id: 5, title: "Take out recycling", due: date + "T08:15:00-05:00", reminded: true, completed: false, planned: date });
   }
   if (location.search === "?planning") {
     data.recoveries = ["2026-12-13_09-42-17.wav"];
@@ -107,6 +119,17 @@ await page.addInitScript(() => {
     event: { listen: async (key, handler) => { window.events[key] = handler; } },
     core: { invoke: async (name, args) => {
       window.calls.push({ name, args });
+      if (name === "dismiss_reminder") {
+        const task = tasks.find(t => t.id === args.id && t.due === args.due);
+        if (task) task.reminded = true;
+        data.due_reminders = data.due_reminders.filter(t => t.id !== args.id || t.due !== args.due);
+        return;
+      }
+      if (name === "snooze_task") {
+        const task = tasks.find(t => t.id === args.id);
+        task.due = date + "T10:20:00-05:00";
+        return;
+      }
       if (archive.size) {
         if (name === "list_days") return [...archive].filter(([, body]) =>
           body.toLowerCase().includes(args.query.toLowerCase())).map(([key]) => ({
@@ -163,10 +186,10 @@ async function snapshot(name) {
 try {
   for (const [width, height] of [[1080, 740], [700, 420]]) {
     await open("index", width, height);
-    await page.waitForSelector("#overdue-list .task-row");
+    await page.waitForSelector("#missed-list .task-row");
     await page.waitForSelector("#today-list .task-row");
     await snapshot("today-" + width);
-    for (const selector of [".recent-capture", "#today-list .task-meta", "#overdue-list .task-meta"]) {
+    for (const selector of [".recent-capture", "#today-list .task-meta", "#missed-list .task-meta"]) {
       const box = await page.locator(selector).first().boundingBox();
       assert.ok(box && box.y + box.height <= height, selector + " is below the fold");
     }
@@ -269,6 +292,28 @@ try {
     await page.waitForSelector(".recovery-card", { state: "detached" });
     assert.equal(await page.evaluate(() => window.calls.find(c => c.name === "save_recovered").args.text),
       "Bring a sketchbook for the walk.");
+
+    await page.goto("https://journal.test/index.html?deadlines");
+    await page.waitForSelector("#missed-list [data-task-id='1']");
+    assert.equal(await page.locator("#today-view [data-task-id='1']").count(), 1);
+    assert.equal(await page.locator("#overdue-list .task-row").count(), 2);
+    assert.match(await page.textContent("#overdue-list [data-task-id='4']"), /Deadline missed/);
+    assert.match(await page.textContent("#planned-list [data-task-id='5']"), /Reminder dismissed/);
+    await snapshot("today-deadlines-" + width);
+    await page.locator("#missed-list").scrollIntoViewIfNeeded();
+    await snapshot("today-missed-" + width);
+    await page.click("#tasks-nav");
+    assert.match(await page.textContent("#task-list"), /Missed reminders/);
+    await snapshot("tasks-deadlines-" + width);
+    await page.click("#today-nav");
+    await page.click("#overdue-list [data-task-id='4'] button:text-is('Snooze')");
+    await page.waitForFunction(() => document.querySelector("#overdue-list [data-task-id='4']")?.textContent.includes("10:20"));
+    assert.equal(await page.locator("#today-view [data-task-id='4']").count(), 1);
+    await page.click("#missed-list [data-task-id='1'] button:text-is('Dismiss alert')");
+    await page.waitForSelector("#planned-list [data-task-id='1']");
+    await page.click("#tasks-nav");
+    assert.equal(await page.locator("#task-list [data-task-id='1']").count(), 1);
+
   }
 
   for (const [width, height] of [[1080, 740], [700, 420]]) {
@@ -325,13 +370,13 @@ try {
 
     await page.clock.setFixedTime(new Date("2026-12-14T17:00:00-05:00"));
     await page.goto("https://journal.test/index.html?busy");
-    await page.waitForSelector("#expand-overdue:visible");
+    await page.waitForSelector("#expand-missed:visible");
     assert.equal(await page.textContent(".recent-day"), "Yesterday");
-    assert.equal(await page.locator("#overdue-list li").count(), 2);
+    assert.equal(await page.locator("#missed-list li").count(), 2);
     await snapshot("today-busy-" + width);
-    await page.click("#expand-overdue");
-    assert.equal(await page.locator("#overdue-list li").count(), 4);
-    await page.click("#expand-overdue");
+    await page.click("#expand-missed");
+    assert.equal(await page.locator("#missed-list li").count(), 4);
+    await page.click("#expand-missed");
     await page.click("#see-tasks");
     await page.waitForSelector("#task-list .task-row");
     await page.clock.setFixedTime(new Date("2026-12-14T23:00:00-05:00"));
@@ -426,8 +471,21 @@ try {
   await page.goto("https://journal.test/reminder.html?queue");
   await page.waitForSelector("#complete-reminder:enabled");
   assert.equal(await page.textContent("#reminder-detail"), "Due today · Repeats weekly · 1 more due");
-  assert.equal(await page.getAttribute("#dismiss-reminders", "aria-label"), "Dismiss all reminders");
+  assert.equal(await page.getAttribute("#dismiss-reminders", "aria-label"), "Dismiss this reminder");
   await snapshot("reminder-queue");
+  await page.click("#dismiss-reminders");
+  await page.waitForFunction(() => document.querySelector("#reminder-title")?.textContent === "Walk the dog");
+  assert.deepEqual(await page.evaluate(() => window.calls.find(c => c.name === "dismiss_reminder").args),
+    { id: 1, due: "2026-12-14T09:00:00-05:00" });
+  await page.goto("https://journal.test/reminder.html?test-reminder");
+  await page.waitForFunction(() => document.querySelector("#reminder-detail")?.textContent === "Test only");
+  assert.equal(await page.isVisible("#snooze-reminder"), false);
+  assert.equal(await page.isVisible("#open-tasks"), false);
+  await snapshot("reminder-test");
+  await page.click("#complete-reminder");
+  await page.waitForFunction(() => document.querySelector("#reminder-title")?.textContent === "Return library books");
+  assert.deepEqual(await page.evaluate(() => window.calls.find(c => c.name === "dismiss_reminder").args),
+    { id: 0, due: "2026-12-14T10:10:00-05:00" });
 
   await open("overlay", 376, 62);
   await page.waitForSelector(".capture-pill.rec");

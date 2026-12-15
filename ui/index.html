@@ -87,16 +87,24 @@
           <section class="schedule-panel" aria-labelledby="schedule-title">
             <div class="schedule-heading"><h2 id="schedule-title">Schedule</h2><button id="today-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button></div>
             <section class="today-panel" id="upcoming-panel" aria-labelledby="upcoming-title" hidden>
-              <h3 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Due today <span id="upcoming-count" class="panel-count"></span></h3>
+              <h3 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Scheduled today <span id="upcoming-count" class="panel-count"></span></h3>
               <ul id="today-list" class="task-list"></ul>
             </section>
             <section class="today-panel" id="overdue-panel" aria-labelledby="overdue-title" hidden>
               <div class="overdue-heading">
-                <h3 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue <span id="overdue-count" class="panel-count"></span></h3>
+                <h3 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue deadlines <span id="overdue-count" class="panel-count"></span></h3>
                 <button class="text-button" id="move-open">Reschedule</button>
               </div>
               <ul id="overdue-list" class="task-list"></ul>
               <button id="expand-overdue" class="text-button" aria-controls="overdue-list" aria-expanded="false" hidden></button>
+            </section>
+            <section class="today-panel" id="missed-panel" aria-labelledby="missed-title" hidden>
+              <div class="overdue-heading">
+                <h3 id="missed-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#bell"/></svg>Missed reminders <span id="missed-count" class="panel-count"></span></h3>
+                <button class="text-button" id="move-missed">Reschedule</button>
+              </div>
+              <ul id="missed-list" class="task-list"></ul>
+              <button id="expand-missed" class="text-button" aria-controls="missed-list" aria-expanded="false" hidden></button>
             </section>
             <section class="today-panel" id="planned-panel" hidden aria-labelledby="planned-title">
               <h3 id="planned-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Planned for today</h3>

@@ -79,6 +79,7 @@ pub struct Move {
     pub id: u64,
     pub due: Option<DateTime<Local>>,
     pub deadline: Option<NaiveDate>,
+    pub reminded: bool,
 }
 
 impl Task {
@@ -212,11 +213,12 @@ impl Tasks {
         self.update(|data| {
             for item in items {
                 let task = find(&mut data.items, item.id)?;
-                if task.completed || task.due != item.due || task.deadline != item.deadline {
+                if task.completed || task.due != item.due || task.deadline != item.deadline
+                    || task.reminded != item.reminded {
                     return Err("A task changed. Reopen the preview.".into());
                 }
                 let expired = task.deadline.is_some_and(|d| d < now.date_naive());
-                if let Some(old) = task.due.filter(|d| *d <= now) {
+                if let Some(old) = task.due.filter(|_| task.is_due(now)) {
                     let due = Local
                         .from_local_datetime(&date.and_time(old.time()))
                         .single()
@@ -224,7 +226,7 @@ impl Tasks {
                         .ok_or("Choose a later date with valid local times.")?;
                     schedule(task, Some(due), task.repeat);
                 } else if !expired {
-                    return Err("Only overdue items can move.".into());
+                    return Err("Select overdue deadlines or missed reminders.".into());
                 }
                 if expired {
                     task.deadline = Some(date);
@@ -314,7 +316,7 @@ impl Tasks {
     pub fn snooze(&self, id: u64, now: DateTime<Local>) -> Result<(), String> {
         self.update(|data| {
             let task = find(&mut data.items, id)?;
-            if task.completed || task.due.is_none_or(|due| due > now) {
+            if !task.is_due(now) {
                 return Err("This reminder is no longer due.".into());
             }
             task.due = Some(now + TimeDelta::minutes(10));
@@ -408,12 +410,11 @@ impl Tasks {
         })
     }
 
-    pub fn dismiss(&self, ids: &[u64], now: DateTime<Local>) -> Result<(), String> {
+    pub fn dismiss(&self, id: u64, due: DateTime<Local>, now: DateTime<Local>) -> Result<(), String> {
         self.update(|data| {
-            for task in &mut data.items {
-                if ids.contains(&task.id) && task.is_due(now) {
-                    task.reminded = true;
-                }
+            let task = find(&mut data.items, id)?;
+            if task.due == Some(due) && task.is_due(now) {
+                task.reminded = true;
             }
             Ok(())
         })
@@ -878,6 +879,7 @@ mod tests {
             id: 2,
             due: Some(due),
             deadline: None,
+            reminded: false,
         };
         assert!(tasks
             .reschedule(vec![item(), item()], tomorrow, now)
@@ -1026,7 +1028,7 @@ mod tests {
         tasks.save(None, "Call Mia", Some(due), None).unwrap();
         let tasks = Tasks::new(&dir);
         assert!(tasks.list().unwrap()[0].is_due(now));
-        tasks.dismiss(&[1], now).unwrap();
+        tasks.dismiss(1, due, now).unwrap();
         tasks
             .save(Some(1), "Call Mia back", Some(due), None)
             .unwrap();
@@ -1044,6 +1046,40 @@ mod tests {
         assert!(!Tasks::new(&dir).list().unwrap()[0].is_due(now));
         tasks.remove(1).unwrap();
         assert!(tasks.list().unwrap().is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn dismissal_only_applies_to_the_matching_alert() {
+        let dir = std::env::temp_dir().join(format!(
+            "vj-dismiss-{}", Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let tasks = Tasks::new(&dir);
+        let now = local_datetime("2026-12-14T10:10").unwrap();
+        let due = now - TimeDelta::hours(1);
+        let deadline = due.date_naive().pred_opt().unwrap();
+        tasks.save_details(None, "First", Some(due), Some(Repeat::Daily), Some(deadline), Some(true)).unwrap();
+        tasks.save(None, "Second", Some(due), None).unwrap();
+
+        tasks.dismiss(1, due - TimeDelta::minutes(1), now).unwrap();
+        assert!(tasks.list().unwrap().iter().all(|task| task.is_due(now)));
+        tasks.dismiss(1, due, now).unwrap();
+        let before = tasks.list().unwrap();
+        assert!(!before[0].is_due(now));
+        assert!(before[1].is_due(now));
+        assert_eq!(before[0].deadline, Some(deadline));
+        assert!(!before[0].completed);
+        assert!(tasks.snooze(1, now).is_err());
+
+        tasks.reschedule(vec![Move { id: 1, due: Some(due), deadline: Some(deadline), reminded: true }],
+            now.date_naive(), now).unwrap();
+        let after = tasks.list().unwrap();
+        assert_eq!(after[0].deadline, Some(now.date_naive()));
+        assert_eq!(after[0].due, Some(due));
+        assert_eq!(after[0].planned, before[0].planned);
+        assert!(after[0].repeat == Some(Repeat::Daily) && after[0].reminded);
+        assert!(after[1].is_due(now));
         fs::remove_dir_all(dir).unwrap();
     }
 
