@@ -116,6 +116,8 @@ struct Status {
     model: String,
     toggle_hotkey: String,
     hold_hotkey: String,
+    journal_hotkey: String,
+    quick_hotkey: String,
     testing_mic: bool,
 }
 
@@ -126,6 +128,8 @@ fn make_status(st: &State) -> Status {
         model: st.model.lock().unwrap().clone(),
         toggle_hotkey: pretty_hotkey(&st.cfg.toggle_hotkey),
         hold_hotkey: pretty_hotkey(&st.cfg.hold_hotkey),
+        journal_hotkey: pretty_hotkey(&st.cfg.journal_hotkey),
+        quick_hotkey: pretty_hotkey(&st.cfg.quick_hotkey),
         testing_mic: st.mic_testing.load(Ordering::SeqCst),
     }
 }
@@ -860,6 +864,7 @@ fn build_native_tray(app: &AppHandle, builder: TrayIconBuilder<Wry>) -> tauri::R
     let st = state(app);
     let status = MenuItem::with_id(app, "status", status_line(&st), false, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", "Open journal", true, None::<&str>)?;
+    let quick = MenuItem::with_id(app, "quick", "Quick capture", true, None::<&str>)?;
     let toggle_item = MenuItem::with_id(app, "toggle", "Start dictation", true, None::<&str>)?;
     let folder = MenuItem::with_id(app, "folder", "Open journal folder", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings (restart to apply)", true, None::<&str>)?;
@@ -869,13 +874,17 @@ fn build_native_tray(app: &AppHandle, builder: TrayIconBuilder<Wry>) -> tauri::R
     let sep = || PredefinedMenuItem::separator(app);
     let menu = Menu::with_items(
         app,
-        &[&status, &sep()?, &open, &toggle_item, &folder, &settings, &autostart, &sep()?, &quit],
+        &[&status, &sep()?, &open, &quick, &toggle_item, &folder, &settings, &autostart, &sep()?, &quit],
     )?;
 
     let tray = builder
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id.as_ref() {
-            "open" => open_journal(app),
+            "open" => open_view(app, "journal"),
+            "quick" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { open_quick_capture(&app); });
+            }
             "toggle" => toggle(app),
             "folder" => open_path(&state(app).journal.dir),
             "settings" => open_view(app, "settings"),
@@ -1006,6 +1015,8 @@ struct ReminderItem {
     id: u64,
     title: String,
     due: DateTime<Local>,
+    deadline: Option<chrono::NaiveDate>,
+    repeat: Option<tasks::Repeat>,
 }
 
 #[tauri::command]
@@ -1013,10 +1024,16 @@ fn due_reminders(app: AppHandle) -> Result<Vec<ReminderItem>, String> {
     let st = state(&app);
     let now = Local::now();
     let mut items = st.tasks.list()?.into_iter().filter(|task| task.is_due(now)).filter_map(|task| {
-        Some(ReminderItem { id: task.id, title: task.title, due: task.due? })
+        Some(ReminderItem {
+            id: task.id, title: task.title, due: task.due?,
+            deadline: task.deadline, repeat: task.repeat,
+        })
     }).collect::<Vec<_>>();
     if let Some(test) = test_due(&st, now) {
-        items.push(ReminderItem { id: 0, title: "Voice Journal reminder test".into(), due: test });
+        items.push(ReminderItem {
+            id: 0, title: "Voice Journal reminder test".into(), due: test,
+            deadline: None, repeat: None,
+        });
     }
     Ok(items)
 }
@@ -1084,12 +1101,13 @@ async fn tray_action(window: tauri::WebviewWindow, action: String) -> Result<(),
     match action.as_str() {
         "startup" => return toggle_autostart(app),
         "quit" => return quit_from_tray(app),
-        "close" | "journal" | "today" | "toggle" | "folder" | "settings" => (),
+        "close" | "journal" | "today" | "quick" | "toggle" | "folder" | "settings" => (),
         _ => return Err("Unknown tray action.".into()),
     }
     window.hide().map_err(|e| e.to_string())?;
     match action.as_str() {
         "journal" => open_view(app, "journal"),
+        "quick" => open_quick_capture(app),
         "today" => open_view(app, "today"),
         "toggle" => {
             let recording = state(app).mode.lock().unwrap().is_some();

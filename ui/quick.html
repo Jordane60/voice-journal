@@ -7,17 +7,18 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="quick.css">
 </head>
-<body>
+<body class="quick-window">
   <main>
     <header data-tauri-drag-region>
-      <svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>
+      <img class="brand-mark" src="brand.png" alt="">
       <h1>Quick capture</h1>
-      <span>Today’s journal</span>
+      <time id="quick-date"></time>
       <button id="hide" class="text-button" title="Hide and keep draft until you quit" aria-label="Hide quick capture">Esc</button>
     </header>
     <textarea id="note" autofocus spellcheck="true" aria-label="Journal note" placeholder="What’s on your mind?"></textarea>
     <footer>
-      <span id="message" role="status">Shift + Enter for a new line</span>
+      <span id="message" role="status"><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
+      <span id="word-count" class="muted"></span>
       <button id="save" class="primary" disabled>Save note <span aria-hidden="true">↵</span></button>
     </footer>
   </main>

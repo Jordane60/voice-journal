@@ -9,12 +9,14 @@
 <body class="tray-window" data-navigation="pointer">
   <section class="tray-panel" aria-label="Voice Journal">
     <header class="tray-header">
-      <span class="brand-mark"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+      <img class="brand-mark" src="brand.png" alt="">
       <div><strong>Voice Journal</strong><p id="tray-status" class="muted" role="status">Ready to record</p></div>
     </header>
     <div id="tray-actions" class="tray-actions" role="menu" aria-label="Voice Journal actions">
-      <button role="menuitem" data-action="journal"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Open journal</button>
+      <button role="menuitem" data-action="journal"><svg class="glyph" aria-hidden="true"><use href="icons.svg#journal"/></svg>Open journal<kbd id="tray-journal" hidden></kbd></button>
       <button role="menuitem" data-action="today"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Go to Today</button>
+      <div class="tray-divider" role="separator"></div>
+      <button role="menuitem" data-action="quick"><svg class="glyph" aria-hidden="true"><use href="icons.svg#edit"/></svg>Quick capture<kbd id="tray-quick" hidden></kbd></button>
       <button role="menuitem" data-action="toggle"><span id="tray-record-icon" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="icons.svg#mic"/></svg><svg class="glyph" aria-hidden="true"><use href="icons.svg#stop"/></svg></span><span id="tray-record">Start dictation</span><kbd id="tray-shortcut" hidden></kbd></button>
       <div class="tray-divider" role="separator"></div>
       <button role="menuitem" data-action="folder"><svg class="glyph" aria-hidden="true"><use href="icons.svg#folder"/></svg>Open journal folder</button>

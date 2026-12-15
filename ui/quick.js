@@ -4,11 +4,21 @@ const note = document.getElementById("note");
 const save = document.getElementById("save");
 const hide = document.getElementById("hide");
 const message = document.getElementById("message");
-const hint = message.textContent;
+const hint = [...message.childNodes];
+const count = document.getElementById("word-count");
+
+function focusNote() {
+  document.getElementById("quick-date").textContent = new Date().toLocaleDateString(undefined, {
+    weekday: "short", month: "short", day: "numeric",
+  });
+  note.focus();
+}
 
 function update() {
   message.classList.remove("error");
-  message.textContent = hint;
+  if (!message.contains(hint[0])) message.replaceChildren(...hint);
+  const words = note.value.match(/\S+/g)?.length || 0;
+  count.textContent = words ? words + (words === 1 ? " word" : " words") : "";
   save.disabled = !note.value.trim();
 }
 
@@ -49,6 +59,6 @@ document.addEventListener("keydown", event => {
     if (!event.repeat) submit();
   }
 });
-events.listen("quick-focus", () => note.focus());
-window.addEventListener("focus", () => note.focus());
-note.focus();
+events.listen("quick-focus", focusNote);
+window.addEventListener("focus", focusNote);
+focusNote();

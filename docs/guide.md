@@ -1,7 +1,8 @@
 # Voice Journal guide
 
 - **Quick capture** (`Ctrl+Alt+N`) opens a floating text box while Voice Journal
-  is running. Press Enter to save a typed entry to today's journal or Shift+Enter
+  is running. You can also right-click the tray icon and choose **Quick capture**.
+  Press Enter to save a typed entry to today's journal or Shift+Enter
   for a line break. Escape hides the draft in memory until the app quits.
   Typed entries don't trigger voice task rules.
 - **Open Journal** (`Ctrl+Alt+O`) brings the journal reader forward from any app.
@@ -100,7 +101,8 @@ repeating task schedules its next occurrence. Snoozing delays the current
 reminder by ten minutes and keeps the original repeat time.
 
 While Voice Journal runs in the tray, a reminder card appears above the taskbar
-with **Done**, **Snooze 10m**, and **Open Today**. The card goes away after a short
+with **Done**, **Snooze 10m**, and **Open Today**. It shows the deadline, repeat
+schedule, and number of other reminders due when applicable. The card goes away after a short
 time. Open tasks with missed reminders stay under **Today → Overdue**.
 
 ## Settings

@@ -9,8 +9,9 @@
 <body class="reminder-window">
   <article class="reminder-card" aria-label="Voice Journal reminder">
     <header class="reminder-header">
-      <span class="bell-mark" aria-hidden="true"><svg class="glyph"><use href="icons.svg#bell"/></svg></span>
+      <img class="brand-mark" src="brand.png" alt="">
       <span>Voice Journal</span>
+      <span class="bell-mark" aria-hidden="true"><svg class="glyph"><use href="icons.svg#bell"/></svg></span>
       <span id="reminder-time"></span>
       <button id="dismiss-reminders" class="icon-button" aria-label="Dismiss reminders">×</button>
     </header>
@@ -20,7 +21,7 @@
       <p id="reminder-error" class="error" role="alert" hidden></p>
     </div>
     <footer class="reminder-actions">
-      <button id="open-tasks" class="text-button">Open Today</button>
+      <button id="open-tasks" class="text-button">Open Today <svg class="glyph" aria-hidden="true"><use href="icons.svg#forward"/></svg></button>
       <button id="snooze-reminder" disabled>Snooze 10m</button>
       <button id="complete-reminder" class="primary" disabled><svg class="glyph" aria-hidden="true"><use href="icons.svg#check"/></svg>Done</button>
     </footer>

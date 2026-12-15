@@ -61,7 +61,12 @@ body {
   color: var(--muted);
   pointer-events: none;
 }
-.window-caption .wave { transform: scale(.64); transform-origin: left center; margin-right: -4px; }
+.window-caption .brand-mark { width: 23px; height: 23px; }
+.window-caption .wave { display: none; }
+.workspace-window:has(#record.recording) .window-caption .brand-mark { display: none; }
+.workspace-window:has(#record.recording) .window-caption .wave {
+  display: inline-flex; justify-content: center; width: 23px; color: var(--danger);
+}
 .window-controls { display: flex; }
 .window-controls button {
   --control-bg: var(--sidebar);
@@ -134,15 +139,7 @@ button:disabled { cursor: default; opacity: .6; }
   border-right: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 4px 25px; font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #496859;
-  border-radius: 11px;
-  background: #253e31;
-}
+.brand-mark { flex: none; width: 34px; height: 34px; user-select: none; }
 .wave { display: inline-flex; gap: 2px; align-items: center; height: 26px; color: var(--accent); }
 .wave i { width: 2px; height: 8px; background: currentColor; border-radius: 2px; }
 .wave i:nth-child(even) { height: 15px; }
@@ -602,58 +599,65 @@ dialog h2 { margin-bottom: 14px; font: 400 24px/1.2 var(--book); letter-spacing:
 dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 #clear-reminder { font-size: var(--small); margin: 4px 0 0 -5px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--inset); margin-top: 16px; }
-.reminder-window { background: transparent; padding: 4px; }
+.reminder-window, .tray-window, .quick-window, .capture-window {
+  --desktop-edge: #547565;
+  --desktop-paper: linear-gradient(135deg, #21362e, #17241f 68%);
+  --desktop-shadow: inset 0 1px #ffffff0b, 0 2px 4px #0003;
+  background: transparent;
+}
+.reminder-window { padding: 4px; }
 .reminder-card {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 0;
-  border: 1px solid #43594e;
+  border: 1px solid var(--desktop-edge);
   border-radius: 15px;
-  background: radial-gradient(ellipse at 0 0, #5e503740, transparent 69%), linear-gradient(125deg, #263b32, #18241f 78%);
-  box-shadow: inset 0 1px #ffffff0f;
+  background: var(--desktop-paper);
+  box-shadow: var(--desktop-shadow);
   padding: 12px 15px;
 }
 .reminder-header, .reminder-actions { display: flex; align-items: center; gap: 7px; }
-.reminder-header { font-size: var(--small); font-weight: 650; color: var(--accent); }
-.bell-mark {
-  width: 30px; height: 30px; display: grid; place-items: center;
-  border-radius: 10px; color: var(--warm); background: #ffcf8520;
-}
-.reminder-header { color: #e0e9de; }
-#reminder-time { margin-left: auto; color: var(--warm); font-weight: 500; font-variant-numeric: tabular-nums; }
+.reminder-header { font-size: var(--small); font-weight: 600; color: var(--text); }
+.reminder-header .brand-mark { width: 25px; height: 25px; }
+.bell-mark { margin-left: auto; color: var(--warm); }
+.bell-mark .glyph { width: 15px; height: 15px; margin-top: -2px; }
+#reminder-time { color: var(--warm); font-weight: 600; font-variant-numeric: tabular-nums; }
 #dismiss-reminders { margin-left: 0; color: var(--muted); }
 #complete-reminder { display: flex; gap: 4px; align-items: center; }
 #complete-reminder .glyph { width: 14px; height: 14px; stroke-width: 2.3; }
-.reminder-card.testing .bell-mark { color: var(--accent); background: #b7ebc116; }
+.reminder-card.testing .bell-mark { color: var(--accent); }
 .reminder-actions { border-top: 1px solid var(--line); padding-top: 9px; }
 .reminder-actions button { padding-inline: 10px; }
 .reminder-actions #open-tasks { padding-inline: 3px; color: var(--accent); }
 .icon-button { border-color: transparent; background: transparent; margin-left: auto; padding: 0 7px; font-size: 19px; line-height: 1.2; }
-.reminder-content { flex: 1; min-height: 0; overflow: auto; padding: 11px 1px 3px; }
+.reminder-content { flex: 1; min-height: 0; overflow: auto; padding: 12px 1px 3px; }
 #reminder-title {
-  font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere;
+  font: 400 21px/1.22 var(--book); letter-spacing: -.015em; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 #reminder-detail, #reminder-error { margin-top: 4px; font-size: var(--small); }
 .reminder-actions { justify-content: flex-end; margin-top: 5px; }
 .reminder-actions button { font-size: var(--small); }
-#open-tasks { margin-right: auto; }
+#open-tasks { margin-right: auto; display: flex; align-items: center; gap: 4px; }
+#open-tasks .glyph { width: 14px; height: 14px; }
 
 .tray-window { align-items: flex-start; background: transparent; padding: 3px; overflow: hidden; user-select: none; }
 .tray-panel {
   width: 100%;
-  background: linear-gradient(155deg, #213129, #161f1c 48%);
-  border: 1px solid #43594e;
+  background: var(--desktop-paper);
+  border: 1px solid var(--desktop-edge);
+  box-shadow: var(--desktop-shadow);
   border-radius: var(--panel-radius);
   padding: 9px;
 }
-.tray-header { display: flex; align-items: center; gap: 9px; padding: 5px 7px 9px; }
-.tray-header strong { font-size: 14px; }
+.tray-header {
+  display: flex; align-items: center; gap: 10px; padding: 4px 7px 11px;
+  border-bottom: 1px solid var(--line); margin: 0 3px 5px;
+}
+.tray-header strong { font: 400 18px/1.2 var(--book); letter-spacing: -.02em; }
 .tray-header > div { min-width: 0; }
-.tray-header .brand-mark { flex: none; width: 31px; height: 31px; border-radius: 9px; }
-.tray-header .wave { transform: scale(.82); }
 #tray-status { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tray-status[data-state="recording"] { color: var(--danger); }
 #tray-status[data-state="busy"] { color: var(--warm); }
@@ -678,11 +682,15 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 .tray-actions button > :first-child { flex: 0 0 17px; text-align: center; color: var(--accent); }
-.tray-actions button > kbd, .tray-check { margin-left: auto; font-size: 10px; }
+.tray-actions button > kbd, .tray-check { margin-left: auto; }
+.tray-actions button > kbd {
+  font: 11px var(--ui); padding: 0; color: var(--muted); border: none; background: none;
+  max-width: 93px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 .tray-check { visibility: hidden; color: var(--accent); }
 .tray-actions [aria-checked="true"] .tray-check { visibility: visible; }
 .tray-divider { height: 1px; background: var(--line); margin: 2px 3px; }
-#tray-error { margin: 5px 5px 0; font-size: 11px; }
+#tray-error { margin: 5px 5px 0; font-size: 11px; max-height: 40px; overflow: auto; overflow-wrap: anywhere; }
 
 #review-empty > .glyph {
   width: 52px; height: 52px; padding: 13px; margin-bottom: 12px;
@@ -750,21 +758,24 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 .capture-window { background: transparent; overflow: hidden; padding: 2px; user-select: none; }
 .capture-pill {
   flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0;
-  padding: 6px 10px; border: 1px solid #99c9ae61; border-radius: 17px;
-  background: linear-gradient(115deg, #233d32f2, #14221ef5 75%);
-  box-shadow: inset 0 1px #fff1, inset 0 0 16px #aaffc509;
+  padding: 6px 13px; border: 1px solid var(--desktop-edge); border-radius: 18px;
+  background: var(--desktop-paper);
+  box-shadow: var(--desktop-shadow);
 }
 .capture-mark {
   display: grid; place-items: center; flex: 0 0 34px; height: 34px;
   border-radius: var(--control-radius); background: var(--raised); color: var(--accent);
 }
 .capture-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; }
+.capture-mark .glyph, .capture-pill.fail .capture-dot { display: none; }
+.capture-pill.fail .glyph { display: block; width: 21px; height: 21px; }
+.capture-pill.fail .capture-mark { background: #ffab9414; }
 .capture-pill.busy .capture-mark { color: var(--warm); }
 .capture-pill.rec .capture-mark, .capture-pill.fail .capture-mark { color: var(--danger); }
 .capture-mark .bars {
   display: none; align-items: center; gap: 2px; height: 32px;
   /* Keep a little more contrast on the right where live samples arrive. */
-  mask-image: linear-gradient(to right, #0001, #000 19%, #000 83%, #0004);
+  mask-image: linear-gradient(to right, transparent, black 22%, black 80%, #0002);
 }
 .capture-mark .bars i {
   width: 2px; height: var(--level, 3px); border-radius: 2px; background: currentColor;
@@ -774,14 +785,15 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
 }
 .capture-pill:is(.rec,.busy) .bars { display: flex; }
 .capture-pill:is(.rec,.busy) .capture-dot { display: none; }
-.capture-pill.rec { border-color: #ffb09c77; }
+.capture-pill.rec, .capture-pill.fail { border-color: #ffb09c77; }
 .capture-pill.busy { border-color: #f2cb9a70; }
 .capture-copy { flex: 1; min-width: 0; }
 .capture-copy strong, .capture-copy .muted {
   display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .capture-copy .muted { font-size: 11px; }
-#timer { color: var(--danger); font-size: var(--small); font-variant-numeric: tabular-nums; }
+#timer { display: flex; align-items: center; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#timer::before { content: ""; width: 7px; height: 7px; background: var(--danger); border-radius: 50%; }
 #timer:empty { display: none; }
 #capture-action { flex: none; color: var(--accent); padding: 5px 8px; font-size: 11px; }
 #capture-action:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
@@ -916,4 +928,5 @@ dialog label { display: block; margin: 12px 0 5px; font-weight: 600; }
   .capture-pill:is(.rec,.busy) .capture-mark { flex-basis: 34px; background: var(--raised); }
   .capture-pill:is(.rec,.busy) .bars { display: none; }
   .capture-pill:is(.rec,.busy) .capture-dot { display: block; }
+  #timer::before { display: none; }
 }

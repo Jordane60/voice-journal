@@ -61,6 +61,10 @@ await page.addInitScript(() => {
     ] },
   };
   window.calls = [];
+  if (location.search === "?queue") {
+    data.due_reminders = [{ ...tasks[0], deadline: date, repeat: "weekly",
+      title: "Return the illustrated field guide and renew the library membership before the weekend" }, tasks[1]];
+  }
   if (location.search === "?planning") {
     data.recoveries = ["2026-12-13_09-42-17.wav"];
     // Two seconds of synthetic mono PCM to exercise playback without a microphone.
@@ -114,6 +118,7 @@ await page.addInitScript(() => {
           return { text: args.text };
         }
       }
+      if (name === "tray_action" || name === "open_capture_result") return;
       if (name === "save_quick_capture") {
         if (window.writeError) throw new Error("Cannot write to the journal folder.");
         data.read_day.text += "\n## 10:10 AM · typed\n" + args.text;
@@ -396,6 +401,7 @@ try {
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("Bring the sketchbook.");
   const draft = "Meet Sam at the footbridge.\nBring the sketchbook.";
+  assert.equal(await page.textContent("#word-count"), "8 words");
   await snapshot("quick-capture");
   await page.keyboard.press("Escape");
   assert.equal(await page.evaluate(() => window.calls.at(-1).name), "hide");
@@ -417,6 +423,11 @@ try {
   await page.waitForSelector("#complete-reminder:enabled");
   assert.equal(await page.textContent("#reminder-title"), "Return library books");
   await snapshot("reminder");
+  await page.goto("https://journal.test/reminder.html?queue");
+  await page.waitForSelector("#complete-reminder:enabled");
+  assert.equal(await page.textContent("#reminder-detail"), "Due today · Repeats weekly · 1 more due");
+  assert.equal(await page.getAttribute("#dismiss-reminders", "aria-label"), "Dismiss all reminders");
+  await snapshot("reminder-queue");
 
   await open("overlay", 376, 62);
   await page.waitForSelector(".capture-pill.rec");
@@ -427,6 +438,16 @@ try {
   await snapshot("recording");
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await page.isVisible(".bars"), false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => window.events.overlay({ payload: { kind: "done", generation: 2,
+    ok: true, title: "Saved to Journal", hint: "Today", action: { label: "Open entry" } } }));
+  await snapshot("recording-saved");
+  await page.click("#capture-action");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), { name: "open_capture_result", args: { generation: 2 } });
+  await page.evaluate(() => window.events.overlay({ payload: { kind: "done", generation: 3,
+    ok: false, title: "Couldn’t transcribe", hint: "Recording saved for recovery" } }));
+  assert.ok(await page.isVisible(".capture-mark .glyph"));
+  await snapshot("recording-error");
 
   await open("tray", 284, 430);
   await page.waitForSelector("#tray-record");
@@ -436,6 +457,14 @@ try {
   assert.ok(menuHeight <= 430);
   await page.setViewportSize({ width: 284, height: menuHeight });
   await snapshot("tray");
+  assert.equal(await page.textContent("#tray-quick"), "Ctrl+Alt+N");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === "tray_action")),
+    { name: "tray_action", args: { action: "quick" } });
+  await page.evaluate(() => window.events.status({ payload: { recording: true, toggle_hotkey: "Ctrl+Shift+Alt+J" } }));
+  assert.equal(await page.textContent("#tray-record"), "Stop dictation");
+  assert.deepEqual(errors, []);
   console.log("UI checks passed. Screenshots in " + output);
 } catch (error) {
   await page.screenshot({ path: output + "/failure.png" }).catch(() => {});
