@@ -21,7 +21,20 @@ function render() {
     ...(due.toDateString() === new Date().toDateString() ? {} : {month: "short", day: "numeric"}),
     hour: "numeric", minute: "2-digit"
   }) : "";
-  detail.textContent = current?.id === 0 ? "Test only" : reminders.length > 1 ? `${reminders.length - 1} more due` : "Reminder due";
+  const info = [];
+  if (current?.deadline) {
+    const date = new Date(current.deadline + "T12:00");
+    const today = new Date();
+    info.push(date.toDateString() === today.toDateString() ? "Due today" :
+      "Due " + date.toLocaleDateString(undefined, {
+        month: "short", day: "numeric", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+      }));
+  }
+  if (current?.repeat) info.push(current.repeat === "daily" ? "Repeats daily" : "Repeats weekly");
+  if (reminders.length > 1) info.push(`${reminders.length - 1} more due`);
+  detail.textContent = current?.id === 0 ? "Test only" : info.join(" · ") || "Reminder due";
+  dismiss.title = current?.id === 0 ? "Dismiss test" : reminders.length > 1 ? "Dismiss all reminders" : "Dismiss reminder";
+  dismiss.setAttribute("aria-label", dismiss.title);
   snooze.hidden = current?.id === 0;
   for (const button of [dismiss, complete, snooze]) button.disabled = busy || !current;
 }

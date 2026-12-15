@@ -40,6 +40,7 @@ async function show(msg) {
   title.textContent = msg.title;
   title.title = msg.title;
   hint.textContent = msg.hint;
+  hint.title = msg.hint;
   clearInterval(tick);
   tick = null;
   timer.textContent = "";

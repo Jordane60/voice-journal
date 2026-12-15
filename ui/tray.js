@@ -27,8 +27,11 @@ function renderStatus(status) {
   state.title = state.textContent;
   $("tray-record").textContent = status.recording ? "Stop dictation" : "Start dictation";
   $("tray-record-icon").classList.toggle("recording", Boolean(status.recording));
-  $("tray-shortcut").textContent = status.toggle_hotkey || "";
-  $("tray-shortcut").hidden = !status.toggle_hotkey;
+  for (const [id, key] of [["tray-shortcut", status.toggle_hotkey], ["tray-journal", status.journal_hotkey], ["tray-quick", status.quick_hotkey]]) {
+    const label = $(id);
+    label.textContent = label.title = key || "";
+    label.hidden = !key;
+  }
 }
 
 function showError(message = "") {
