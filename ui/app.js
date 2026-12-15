@@ -27,6 +27,7 @@ let base = "";          // file text as last loaded/saved
 let doc = null;         // {preamble, entries:[{heading, body}]}
 let saveTimer = null;
 let pendingSave = null;
+let saveFailure = "";
 let editVersion = 0;
 let dayRequest = 0;
 let historyRequest = 0;
@@ -333,11 +334,12 @@ function editing() {
 
 // ---------------------------------------------------------------- saving
 
-function journalStatus(message = "", state = "normal", canReload = false) {
-  $("journal-feedback").hidden = !message;
-  $("journal-feedback").dataset.state = state;
-  $("journal-status").textContent = message;
-  $("reload-day").hidden = !canReload;
+function journalStatus(message = "", state = "normal", detail = "") {
+  const failed = dirty && !!saveFailure;
+  $("journal-feedback").hidden = !message && !failed;
+  $("journal-feedback").dataset.state = failed ? "error" : state;
+  $("journal-status").textContent = failed ? (detail || saveFailure) : message;
+  $("journal-save-actions").hidden = !failed;
 }
 
 function setDirty() {
@@ -347,15 +349,16 @@ function setDirty() {
 
 function scheduleSave(delay = 800) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushSave, delay);
+  if (!saveFailure && !shutdownLocked) saveTimer = setTimeout(flushSave, delay);
   journalStatus("Unsaved changes");
 }
 
-async function flushSave() {
+async function flushSave(explicit = false) {
   for (;;) {
     clearTimeout(saveTimer);
     saveTimer = null;
     if (!dirty && !pendingSave) return true;
+    if (!explicit && (shutdownLocked || saveFailure)) return false;
     if (!pendingSave) pendingSave = save().finally(() => { pendingSave = null; });
     if (!await pendingSave) return false;
   }
@@ -366,6 +369,7 @@ async function save() {
   const version = editVersion;
   const removed = deleted;
   const sentCount = parse(text).entries.length;
+  saveFailure = "";
   journalStatus("Saving…");
   try {
     const r = await invoke("save_day", { date: current, text, base, deleted });
@@ -384,18 +388,42 @@ async function save() {
     loadDays();
     return true;
   } catch (err) {
-    journalStatus(String(err), "error", true);
+    saveFailure = "Could not save edits. " + String(err);
+    journalStatus();
     return false;
   }
 }
 
-$("reload-day").onclick = async () => {
-  if (pendingSave || !window.confirm("Reload this day and discard unsaved changes?")) return;
+$("retry-day").onclick = () => flushSave(true);
+$("copy-unsaved").onclick = async () => {
+  const text = serialize(doc);
   try {
-    const r = await invoke("read_day", { date: current });
+    await navigator.clipboard.writeText(text);
+    if (saveFailure) journalStatus("", "error", "Unsaved day copied. " + saveFailure);
+  } catch {
+    const dialog = $("copy-unsaved-dialog");
+    const copy = dialog.querySelector("textarea");
+    copy.value = text;
+    dialog.showModal();
+    copy.select();
+  }
+};
+$("copy-unsaved-dialog").onclose = () => {
+  $("copy-unsaved-dialog").querySelector("textarea").value = "";
+};
+
+$("reload-day").onclick = async () => {
+  if (pendingSave || !saveFailure || !window.confirm("Reload this day and discard unsaved changes?")) return;
+  const date = current;
+  const version = editVersion;
+  const failure = saveFailure;
+  try {
+    const r = await invoke("read_day", { date });
+    if (date !== current || version !== editVersion || failure !== saveFailure || pendingSave || shutdownLocked) return;
     clearTimeout(saveTimer);
     saveTimer = null;
     dirty = false;
+    saveFailure = "";
     deleted = 0;
     base = r.text;
     doc = parse(base);
@@ -403,7 +431,7 @@ $("reload-day").onclick = async () => {
     journalStatus("Reloaded", "saved");
     render();
   } catch (error) {
-    journalStatus(String(error), "error", true);
+    journalStatus("", "error", "Could not reload this day. " + String(error));
   }
 };
 
@@ -473,6 +501,7 @@ $("jump-today").onclick = async () => {
 
 function showStatus(s = lastStatus) {
   lastStatus = s;
+  if (typeof s.audio_at_risk === "boolean") showBackupWarning(s.audio_at_risk);
   $("record-label").textContent = s.recording ? "Stop" : "Dictate";
   const shortcut = $("record-key");
   shortcut.hidden = !s.toggle_hotkey;
@@ -505,7 +534,10 @@ document.addEventListener("keydown", (e) => {
     setReaderFocus(false);
     els.search.focus();
   }
-  if (!e.defaultPrevented && e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave(); }
+  if (!shutdownLocked && !e.defaultPrevented && e.ctrlKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    flushSave(true);
+  }
 });
 
 listen("status", (e) => showStatus(e.payload));

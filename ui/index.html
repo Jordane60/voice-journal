@@ -19,6 +19,10 @@
       <button id="window-close" aria-label="Close" title="Close"><span class="window-icon window-icon-close" aria-hidden="true"></span></button>
     </div>
   </header>
+  <div id="backup-warning" hidden>
+    <p role="alert">Recording backup failed. Audio is held in memory.</p>
+    <button id="open-backup-review">Open Review</button>
+  </div>
   <div class="workspace-frame">
   <aside class="sidebar">
     <div class="brand"><img class="brand-mark" src="brand.png" alt="">Voice Journal</div>
@@ -87,16 +91,24 @@
           <section class="schedule-panel" aria-labelledby="schedule-title">
             <div class="schedule-heading"><h2 id="schedule-title">Schedule</h2><button id="today-task"><svg class="glyph" aria-hidden="true"><use href="icons.svg#plus"/></svg>New task</button></div>
             <section class="today-panel" id="upcoming-panel" aria-labelledby="upcoming-title" hidden>
-              <h3 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Due today <span id="upcoming-count" class="panel-count"></span></h3>
+              <h3 id="upcoming-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#clock"/></svg>Scheduled today <span id="upcoming-count" class="panel-count"></span></h3>
               <ul id="today-list" class="task-list"></ul>
             </section>
             <section class="today-panel" id="overdue-panel" aria-labelledby="overdue-title" hidden>
               <div class="overdue-heading">
-                <h3 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue <span id="overdue-count" class="panel-count"></span></h3>
+                <h3 id="overdue-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#alert"/></svg>Overdue deadlines <span id="overdue-count" class="panel-count"></span></h3>
                 <button class="text-button" id="move-open">Reschedule</button>
               </div>
               <ul id="overdue-list" class="task-list"></ul>
               <button id="expand-overdue" class="text-button" aria-controls="overdue-list" aria-expanded="false" hidden></button>
+            </section>
+            <section class="today-panel" id="missed-panel" aria-labelledby="missed-title" hidden>
+              <div class="overdue-heading">
+                <h3 id="missed-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#bell"/></svg>Missed reminders <span id="missed-count" class="panel-count"></span></h3>
+                <button class="text-button" id="move-missed">Reschedule</button>
+              </div>
+              <ul id="missed-list" class="task-list"></ul>
+              <button id="expand-missed" class="text-button" aria-controls="missed-list" aria-expanded="false" hidden></button>
             </section>
             <section class="today-panel" id="planned-panel" hidden aria-labelledby="planned-title">
               <h3 id="planned-title"><svg class="glyph" aria-hidden="true"><use href="icons.svg#today"/></svg>Planned for today</h3>
@@ -215,7 +227,11 @@
             </div>
             <div id="journal-feedback" class="journal-feedback" hidden>
               <p id="journal-status" role="status"></p>
-              <button id="reload-day" class="text-button" hidden>Reload day</button>
+              <div id="journal-save-actions" hidden>
+                <button id="copy-unsaved" class="text-button">Copy unsaved day</button>
+                <button id="retry-day" class="text-button">Retry save</button>
+                <button id="reload-day" class="text-button">Reload day</button>
+              </div>
             </div>
           </header>
           <section id="entries" class="scroll-content" aria-label="Journal entries"></section>
@@ -250,12 +266,13 @@
     </section>
     <section id="review-view" class="view" aria-labelledby="review-title" hidden>
       <header class="view-header">
-        <div><h1 id="review-title">Review</h1><p class="muted">Recover recordings and confirm reminder changes.</p></div>
+        <div><h1 id="review-title" tabindex="-1">Review</h1><p class="muted">Recover recordings and confirm reminder changes.</p></div>
       </header>
       <div class="scroll-content">
         <div class="task-content">
           <p id="recovery-error" class="error" role="alert"></p>
           <p id="recovery-notice" role="status"></p>
+          <div id="failed-backups"></div>
           <div id="recovery-list"></div>
           <template id="recovery-template">
             <details class="recovery-card">
@@ -359,6 +376,23 @@
     <p id="workspace-search-status" class="muted search-status" role="status"></p>
     <ul id="workspace-results" role="listbox" aria-label="Search results"></ul>
   </dialog>
+  <dialog id="copy-unsaved-dialog" aria-labelledby="copy-unsaved-title">
+    <h2 id="copy-unsaved-title">Copy unsaved day</h2>
+    <p class="muted">Press Ctrl+C to copy the selected text.</p>
+    <textarea rows="5" readonly aria-label="Unsaved journal text"></textarea>
+    <form method="dialog" class="dialog-actions"><button>Close</button></form>
+  </dialog>
+  <dialog id="shutdown-dialog" aria-labelledby="shutdown-title" aria-describedby="shutdown-drafts">
+    <h2 id="shutdown-title"></h2>
+    <p id="shutdown-drafts" class="shutdown-drafts"></p>
+    <p class="shutdown-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" autofocus>Cancel</button>
+      <button type="button">Discard</button>
+      <button type="button" class="primary">Save</button>
+    </div>
+  </dialog>
+  <script src="shutdown.js"></script>
   <script src="daylight.js"></script>
   <script src="titlebar.js"></script>
   <script src="calendar.js"></script>

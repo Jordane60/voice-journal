@@ -13,7 +13,7 @@
       <img class="brand-mark" src="brand.png" alt="">
       <h1>Quick capture</h1>
       <time id="quick-date"></time>
-      <button id="hide" class="text-button" title="Hide and keep draft until you quit" aria-label="Hide quick capture">Esc</button>
+      <button id="hide" class="text-button" title="Hide and keep draft in memory" aria-label="Hide quick capture">Esc</button>
     </header>
     <textarea id="note" autofocus spellcheck="true" aria-label="Journal note" placeholder="What’s on your mind?"></textarea>
     <footer>
@@ -22,6 +22,17 @@
       <button id="save" class="primary" disabled>Save note <span aria-hidden="true">↵</span></button>
     </footer>
   </main>
+  <dialog id="shutdown-dialog" aria-labelledby="shutdown-title" aria-describedby="shutdown-drafts">
+    <h2 id="shutdown-title"></h2>
+    <p id="shutdown-drafts" class="shutdown-drafts"></p>
+    <p class="shutdown-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" autofocus>Cancel</button>
+      <button type="button">Discard</button>
+      <button type="button" class="primary">Save</button>
+    </div>
+  </dialog>
+  <script src="shutdown.js"></script>
   <script src="quick.js"></script>
 </body>
 </html>

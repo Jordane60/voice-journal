@@ -12,6 +12,7 @@ mod config;
 mod journal;
 mod search;
 mod recovery;
+mod shutdown;
 mod pins;
 mod settings;
 mod tasks;
@@ -119,6 +120,7 @@ struct Status {
     journal_hotkey: String,
     quick_hotkey: String,
     testing_mic: bool,
+    audio_at_risk: bool,
 }
 
 fn make_status(st: &State) -> Status {
@@ -131,6 +133,7 @@ fn make_status(st: &State) -> Status {
         journal_hotkey: pretty_hotkey(&st.cfg.journal_hotkey),
         quick_hotkey: pretty_hotkey(&st.cfg.quick_hotkey),
         testing_mic: st.mic_testing.load(Ordering::SeqCst),
+        audio_at_risk: !st.unsaved_recordings.lock().unwrap().is_empty(),
     }
 }
 
@@ -165,6 +168,9 @@ struct State {
     microphone: Mutex<Option<String>>,
     mic_testing: AtomicBool,
     test_reminder: Mutex<Option<DateTime<Local>>>,
+    unsaved_recordings: Mutex<Vec<recovery::UnsavedRecording>>,
+    shutdown: Mutex<Option<shutdown::Request>>,
+    quick_opening: AtomicBool,
     mode: Mutex<Option<Mode>>,
     started: Mutex<(Instant, DateTime<Local>)>,
     last_toggle: Mutex<Instant>,
@@ -256,7 +262,10 @@ fn start_recording(app: &AppHandle, mode: Mode) {
     let st = state(app);
     {
         let mut m = st.mode.lock().unwrap();
-        if m.is_some() || st.mic_testing.load(Ordering::SeqCst) {
+        if m.is_some()
+            || st.mic_testing.load(Ordering::SeqCst)
+            || st.shutdown.lock().unwrap().is_some()
+        {
             return;
         }
         if let Err(e) = st.rec.start(st.microphone.lock().unwrap().clone()) {
@@ -313,10 +322,8 @@ fn stop_recording(app: &AppHandle) {
         overlay(app, "busy", "Waiting for speech model...", &model, true);
     }
     if let Err(error) = st.jobs.lock().unwrap().send(Job { started, audio, mode, preview: None }) {
+        recover_capture(app, error.0, "Transcription unavailable");
         st.pending.fetch_sub(1, Ordering::SeqCst);
-        keep_audio(&st, &error.0);
-        tasks_changed(app);
-        done_overlay(app, "Transcription unavailable", "Audio kept in _unsaved_audio", false);
     }
     refresh(app);
 }
@@ -497,9 +504,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
                     }
                     Err(e) => {
                         log(&format!("Could not write journal: {e}"));
-                        keep_audio(&st, &job);
-                        tasks_changed(&app);
-                        done_overlay(&app, "Could not save entry", &e.to_string(), false);
+                        recover_capture(&app, job, "Could not save entry");
                     }
                 }
             }
@@ -509,9 +514,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Job>) {
             }
             Err(e) => {
                 log(&format!("Transcription failed: {e:#}"));
-                keep_audio(&st, &job);
-                tasks_changed(&app);
-                done_overlay(&app, "Transcription failed", "Audio kept in _unsaved_audio", false);
+                recover_capture(&app, job, "Transcription failed");
             }
         }
         st.pending.fetch_sub(1, Ordering::SeqCst);
@@ -535,39 +538,27 @@ fn capture_overlay(app: &AppHandle, title: &str, hint: &str, ok: bool, label: &'
     }
 }
 
-/// Saves audio that couldn't be transcribed so nothing is lost.
-fn keep_audio(st: &State, job: &Job) {
-    let dir = st.journal.dir.join("_unsaved_audio");
-    let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join(format!("{}.wav", job.started.format("%Y-%m-%d_%H-%M-%S_%9f")));
-    let pcm: Vec<u8> = job
-        .audio
-        .iter()
-        .flat_map(|x| ((x.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes())
-        .collect();
-    let mut h = Vec::with_capacity(44 + pcm.len());
-    h.extend_from_slice(b"RIFF");
-    h.extend_from_slice(&(36 + pcm.len() as u32).to_le_bytes());
-    h.extend_from_slice(b"WAVEfmt ");
-    h.extend_from_slice(&16u32.to_le_bytes());
-    h.extend_from_slice(&1u16.to_le_bytes()); // PCM
-    h.extend_from_slice(&1u16.to_le_bytes()); // mono
-    h.extend_from_slice(&WHISPER_RATE.to_le_bytes());
-    h.extend_from_slice(&(WHISPER_RATE * 2).to_le_bytes());
-    h.extend_from_slice(&2u16.to_le_bytes());
-    h.extend_from_slice(&16u16.to_le_bytes());
-    h.extend_from_slice(b"data");
-    h.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
-    h.extend_from_slice(&pcm);
-    match std::fs::write(&path, h) {
-        Ok(_) => log(&format!("Audio kept at {}", path.display())),
-        Err(e) => log(&format!("Could not keep audio: {e}")),
-    }
+fn recover_capture(app: &AppHandle, job: Job, title: &str) {
+    let hint = match recovery::keep_audio(&state(app), job) {
+        Ok(name) => {
+            log(&format!("Recording backed up as {name}"));
+            "Recording saved for recovery"
+        }
+        Err(error) => {
+            log(&format!("Could not back up recording: {error}"));
+            "Backup failed. Audio is held in memory."
+        }
+    };
+    tasks_changed(app);
+    capture_overlay(app, title, hint, false, "Open Review", Destination::View("review"));
 }
 
 // ------------------------------------------------------------------ tray
 
 fn status_line(st: &State) -> String {
+    if !st.unsaved_recordings.lock().unwrap().is_empty() {
+        return "Audio backup failed. Open Review.".into();
+    }
     if st.mic_testing.load(Ordering::SeqCst) {
         return "Testing microphone".into();
     }
@@ -621,6 +612,18 @@ fn refresh(app: &AppHandle) {
 }
 
 fn open_quick_capture(app: &AppHandle) {
+    let st = state(app);
+    {
+        let shutdown = st.shutdown.lock().unwrap();
+        if shutdown.is_some() || st.quick_opening.swap(true, Ordering::SeqCst) {
+            return;
+        }
+    }
+    show_quick_capture(app);
+    st.quick_opening.store(false, Ordering::SeqCst);
+}
+
+fn show_quick_capture(app: &AppHandle) {
     let window = match app.get_webview_window("quick") {
         Some(window) => window,
         None => match WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("quick.html".into()))
@@ -786,12 +789,7 @@ fn toggle_autostart(app: &AppHandle) -> Result<(), String> {
 }
 
 fn quit_from_tray(app: &AppHandle) -> Result<(), String> {
-    let st = state(app);
-    if st.mode.lock().unwrap().is_some() || st.mic_testing.load(Ordering::SeqCst) || st.pending.load(Ordering::SeqCst) != 0 {
-        return Err("Finish dictation or microphone testing before quitting.".into());
-    }
-    app.exit(0);
-    Ok(())
+    shutdown::begin(app, false)
 }
 
 #[cfg(windows)]
@@ -895,10 +893,13 @@ fn build_native_tray(app: &AppHandle, builder: TrayIconBuilder<Wry>) -> tauri::R
                 let _ = autostart.set_checked(app.autolaunch().is_enabled().unwrap_or(false));
             }
             "quit" => {
-                if let Err(e) = quit_from_tray(app) {
-                    log(&e);
-                    done_overlay(app, &e, "", false);
-                }
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = quit_from_tray(&app) {
+                        log(&e);
+                        done_overlay(&app, &e, "", false);
+                    }
+                });
             }
             _ => {}
         })
@@ -979,11 +980,6 @@ fn move_overdue(app: AppHandle, items: Vec<tasks::Move>, date: chrono::NaiveDate
 
 #[tauri::command]
 fn complete_task(app: AppHandle, id: u64, completed: bool) -> Result<(), String> {
-    if id == 0 {
-        *state(&app).test_reminder.lock().unwrap() = None;
-        reminder_changed(&app);
-        return Ok(());
-    }
     state(&app).tasks.complete(id, completed, Local::now())?;
     tasks_changed(&app);
     Ok(())
@@ -1039,16 +1035,19 @@ fn due_reminders(app: AppHandle) -> Result<Vec<ReminderItem>, String> {
 }
 
 #[tauri::command]
-fn dismiss_reminders(app: AppHandle, ids: Vec<u64>) -> Result<(), String> {
+fn dismiss_reminder(app: AppHandle, id: u64, due: DateTime<Local>) -> Result<(), String> {
     let st = state(&app);
-    if ids.contains(&0) {
-        *st.test_reminder.lock().unwrap() = None;
+    if id == 0 {
+        let mut test = st.test_reminder.lock().unwrap();
+        if *test == Some(due) {
+            *test = None;
+        }
+        drop(test);
         reminder_changed(&app);
+    } else {
+        st.tasks.dismiss(id, due, Local::now())?;
+        tasks_changed(&app);
     }
-    if ids.iter().any(|&id| id != 0) {
-        st.tasks.dismiss(&ids, Local::now())?;
-    }
-    tasks_changed(&app);
     Ok(())
 }
 
@@ -1199,6 +1198,9 @@ fn main() {
         microphone: Mutex::new(cfg.microphone.clone()),
         mic_testing: AtomicBool::new(false),
         test_reminder: Mutex::new(None),
+        unsaved_recordings: Mutex::new(Vec::new()),
+        shutdown: Mutex::new(None),
+        quick_opening: AtomicBool::new(false),
         journal,
         rec: Recorder::spawn(),
         mode: Mutex::new(None),
@@ -1255,6 +1257,10 @@ fn main() {
                             tauri::async_runtime::spawn(async move { open_quick_capture(&app); });
                         } else if Some(sc) == st.journal_sc.as_ref() {
                             tauri::async_runtime::spawn(async move {
+                                // Quick capture may own the only visible quit prompt.
+                                if state(&app).shutdown.lock().unwrap().is_some() {
+                                    return;
+                                }
                                 if let Some(quick) = app.get_webview_window("quick") {
                                     let _ = quick.hide();
                                 }
@@ -1281,13 +1287,18 @@ fn main() {
             recovery::recording_bytes,
             recovery::retry_recording,
             recovery::save_recovered,
+            recovery::unsaved_recordings,
+            recovery::resolve_unsaved_recording,
+            shutdown::shutdown_request,
+            shutdown::show_shutdown_prompt,
+            shutdown::answer_shutdown,
             pins::pinned_entries,
             complete_task,
             snooze_task,
             resolve_change,
             remove_task,
             due_reminders,
-            dismiss_reminders,
+            dismiss_reminder,
             open_tasks_view,
             take_workspace_view,
             tray_action,
@@ -1385,6 +1396,11 @@ fn main() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if matches!(window.label(), "main" | "reminder" | "tray-menu" | "quick") {
                     api.prevent_close();
+                    if matches!(window.label(), "main" | "quick")
+                        && state(window.app_handle()).shutdown.lock().unwrap().is_some()
+                    {
+                        return;
+                    }
                     let _ = window.hide();
                 }
             }

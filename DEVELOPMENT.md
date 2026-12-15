@@ -13,8 +13,9 @@ npm run test:cpu
 
 - `npm run check` validates every UI and development script and tests CI routing.
 - `npm run test:ui` adds headless Edge checks for both window sizes, navigation,
-  task rendering, search, tray keyboard movement, reminders, and the microphone
-  level display. Open `src-tauri/target/ui-preview/` for the screenshots.
+  task rendering, search, tray keyboard movement, reminder queues, draft
+  protection, failed capture and journal writes, and the microphone level
+  display. Open `src-tauri/target/ui-preview/` for the screenshots.
   The browser uses synthetic data with a simulated Tauri bridge. It does not
   require a running app, microphone, or speech model.
 - `npm test` runs both the UI suite and locked Rust CPU tests.

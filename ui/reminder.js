@@ -33,9 +33,9 @@ function render() {
   if (current?.repeat) info.push(current.repeat === "daily" ? "Repeats daily" : "Repeats weekly");
   if (reminders.length > 1) info.push(`${reminders.length - 1} more due`);
   detail.textContent = current?.id === 0 ? "Test only" : info.join(" · ") || "Reminder due";
-  dismiss.title = current?.id === 0 ? "Dismiss test" : reminders.length > 1 ? "Dismiss all reminders" : "Dismiss reminder";
+  dismiss.title = current?.id === 0 ? "Dismiss test" : "Dismiss this reminder";
   dismiss.setAttribute("aria-label", dismiss.title);
-  snooze.hidden = current?.id === 0;
+  snooze.hidden = $("open-tasks").hidden = current?.id === 0;
   for (const button of [dismiss, complete, snooze]) button.disabled = busy || !current;
 }
 
@@ -61,6 +61,8 @@ function showError(message) {
 }
 
 async function act(command, args) {
+  if (busy) return;
+  const focused = document.activeElement;
   busy = true;
   showError();
   render();
@@ -72,11 +74,19 @@ async function act(command, args) {
   } finally {
     busy = false;
     render();
+    if (reminders.length && [dismiss, complete, snooze].includes(focused) &&
+        (document.activeElement === document.body || document.activeElement === focused)) {
+      (focused.hidden ? dismiss : focused).focus();
+    }
   }
 }
 
-dismiss.onclick = () => act("dismiss_reminders", { ids: reminders[0]?.id === 0 ? [0] : reminders.map((task) => task.id) });
-complete.onclick = () => act("complete_task", { id: reminders[0].id, completed: true });
+dismiss.onclick = () => {
+  const { id, due } = reminders[0];
+  return act("dismiss_reminder", { id, due });
+};
+complete.onclick = () => reminders[0].id === 0 ? dismiss.onclick()
+  : act("complete_task", { id: reminders[0].id, completed: true });
 snooze.onclick = () => act("snooze_task", { id: reminders[0].id });
 $("open-tasks").onclick = () => invoke("open_tasks_view").catch(showError);
 

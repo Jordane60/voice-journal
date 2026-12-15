@@ -19,6 +19,7 @@ function setView(view) {
   if (activeView === "settings" && view !== "settings") leaveSettings();
   if (view !== "review") pauseRecording();
   activeView = view;
+  $("open-backup-review").hidden = view === "review";
   for (const name of ["today", "journal", "tasks", "review", "settings"]) {
     $(`${name === "tasks" ? "task" : name}-view`).hidden = name !== view;
     const button = $(`${name}-nav`);
@@ -39,7 +40,7 @@ function taskError(message = "") {
 async function refreshTasks() {
   const request = ++taskRequest;
   try {
-    const [workspace] = await Promise.all([invoke("task_workspace"), refreshRecoveries()]);
+    const [workspace] = await Promise.all([invoke("task_workspace"), refreshRecoveries(), refreshFailedBackups()]);
     if (request === taskRequest) {
       tasks = workspace.tasks;
       changes = workspace.changes;
@@ -99,6 +100,9 @@ function makeButton(text, action, className = "") {
 }
 
 async function changeTask(button, command, args) {
+  const returnFocus = document.activeElement === button &&
+    (command === "dismiss_reminder" || command === "snooze_task");
+  const view = activeView;
   button.disabled = true;
   taskError();
   try {
@@ -111,6 +115,11 @@ async function changeTask(button, command, args) {
       setTimeout(() => icon.classList.remove("task-saved"), 430);
     }
     await refreshTasks();
+    if (returnFocus && view === activeView &&
+        (document.activeElement === document.body || document.activeElement === button)) {
+      const row = document.querySelector(`.view:not([hidden]) [data-task-id="${args.id}"]`);
+      (row || $("see-tasks")).focus();
+    }
   } catch (error) {
     taskError(String(error));
     button.disabled = false;
@@ -146,7 +155,6 @@ function taskRow(task, fromToday = false) {
   meta.className = "task-meta";
   if (task.due) {
     const due = new Date(task.due);
-    const overdue = !task.completed && due.valueOf() <= Date.now();
     const time = document.createElement("time");
     time.dateTime = task.due;
     const sameDay = due.toDateString() === new Date().toDateString();
@@ -154,14 +162,16 @@ function taskRow(task, fromToday = false) {
       ...(sameDay ? {} : {month: "short", day: "numeric"}), hour: "numeric", minute: "2-digit"
     });
     time.prepend(glyph("clock"));
-    if (overdue) time.className = "overdue";
+    const label = missedReminder(task) ? "Reminder passed" : passedReminder(task) ? "Reminder dismissed" : "Reminder";
+    time.prepend(label + " ");
     meta.append(time);
   }
   if (task.deadline) {
     const date = document.createElement("time");
     date.dateTime = task.deadline;
-    date.textContent = "Due " + (task.deadline === today() ? "today" : shortDate(task.deadline));
-    if (!task.completed && task.deadline < today()) date.className = "overdue";
+    date.textContent = (missedDeadline(task) ? "Deadline missed " : "Due ") +
+      (task.deadline === today() ? "today" : shortDate(task.deadline));
+    if (missedDeadline(task)) date.className = "overdue";
     meta.append(date);
   }
   if (task.repeat) {
@@ -199,10 +209,12 @@ function taskRow(task, fromToday = false) {
       delete remove.dataset.confirm;
     }, 3000);
   });
-  if (fromToday && task.due && Date.parse(task.due) <= Date.now()) {
+  if (missedReminder(task)) {
     const snooze = makeButton("Snooze", () => changeTask(snooze, "snooze_task", { id: task.id }), "text-button");
     snooze.title = "Delay the reminder 10 minutes. Deadline stays the same.";
-    meta.append(snooze);
+    const dismiss = makeButton("Dismiss alert", () =>
+      changeTask(dismiss, "dismiss_reminder", { id: task.id, due: task.due }), "text-button");
+    meta.append(snooze, dismiss);
   }
   actions.append(taskAction("Edit", "edit", () => editTask(task)));
   if (!fromToday) actions.append(remove);
@@ -222,25 +234,35 @@ function renderTasks() {
   $("completed-filter").setAttribute("aria-pressed", String(showCompleted));
   $("open-filter").setAttribute("aria-pressed", String(!showCompleted));
 
+  const groups = ["Overdue deadlines", "Missed reminders", "Today", "Upcoming", "Past reminders", "Unscheduled"];
+  const day = today();
+  const now = Date.now();
   const visible = tasks.filter((task) => task.completed === showCompleted).sort(byDue);
-  const now = new Date();
   const rows = [];
-  let previous;
-  for (const task of visible) {
-    const group = !task.due && !task.deadline ? "Unscheduled" : dueTime(task) <= now ? "Overdue"
-      : new Date(dueTime(task)).toDateString() === now.toDateString() ? "Today" : "Upcoming";
-    if (!showCompleted && group !== previous) {
+  if (showCompleted) rows.push(...visible.map(task => taskRow(task)));
+  else {
+    const groupFor = task => {
+      if (missedDeadline(task, day)) return "Overdue deadlines";
+      if (missedReminder(task, now)) return "Missed reminders";
+      if (scheduledToday(task, day, now) || task.planned === day) return "Today";
+      if (task.deadline || Date.parse(task.due) > now) return "Upcoming";
+      return task.due ? "Past reminders" : "Unscheduled";
+    };
+    const byGroup = new Map(groups.map(group => [group, []]));
+    for (const task of visible) byGroup.get(groupFor(task)).push(task);
+    for (const group of groups) {
+      if (!byGroup.get(group).length) continue;
       const label = document.createElement("li");
       label.className = "task-section";
       const heading = document.createElement("h2");
       heading.textContent = group;
-      if (group === "Overdue") heading.className = "overdue";
+      if (group === "Overdue deadlines") heading.className = "overdue";
       label.append(heading);
-      if (group === "Overdue") label.append(makeButton("Reschedule", showMove, "text-button"));
-      rows.push(label);
-      previous = group;
+      if (group === "Overdue deadlines" || group === "Missed reminders") {
+        label.append(makeButton("Reschedule", () => showMove(group === "Missed reminders"), "text-button"));
+      }
+      rows.push(label, ...byGroup.get(group).map(task => taskRow(task)));
     }
-    rows.push(taskRow(task));
   }
   taskList.replaceChildren(...rows);
   $("task-empty").hidden = visible.length > 0;
@@ -249,45 +271,64 @@ function renderTasks() {
 }
 
 const shortDate = day => new Date(day + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-const dueTime = task => Math.min(task.due ? Date.parse(task.due) : Infinity,
+const dueTime = task => Math.min(task.due && (!task.reminded || task.completed) ? Date.parse(task.due) : Infinity,
   task.deadline ? Date.parse(task.deadline + "T23:59:59.999") : Infinity);
 const byDue = (a, b) => dueTime(a) - dueTime(b) || b.id - a.id;
+const missedDeadline = (task, day = today()) => !task.completed && task.deadline && task.deadline < day;
+const passedReminder = (task, now = Date.now()) => !task.completed && Date.parse(task.due) <= now;
+const missedReminder = (task, now) => !task.reminded && passedReminder(task, now);
+const scheduledToday = (task, day, now) => task.deadline === day ||
+  (Date.parse(task.due) > now && new Date(task.due).toDateString() === new Date(now).toDateString());
 
 let todayKey = "";
 let expandOverdue = false;
+let expandMissed = false;
 
 function renderToday(force = false) {
-  const now = new Date();
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const now = Date.now();
   const open = tasks.filter((task) => !task.completed).sort(byDue);
-  const overdue = open.filter((task) => dueTime(task) <= now);
-  const todayTasks = open.filter((task) => dueTime(task) > now && dueTime(task) < tomorrow);
   const day = today();
-  const planned = open.filter(task => task.planned === day && dueTime(task) >= tomorrow);
-  const key = JSON.stringify([day, planned.map(task => task.id), overdue.map((task) => task.id), todayTasks.map((task) => task.id)]);
+  const overdue = [], missed = [], todayTasks = [], planned = [];
+  for (const task of open) {
+    if (missedDeadline(task, day)) overdue.push(task);
+    else if (missedReminder(task, now)) missed.push(task);
+    else if (scheduledToday(task, day, now)) todayTasks.push(task);
+    else if (task.planned === day) planned.push(task);
+  }
+  const key = JSON.stringify([day, ...[planned, overdue, missed, todayTasks].map(items =>
+    items.map(task => [task.id, passedReminder(task, now)]))]);
   if (!force && todayKey === key) return;
   todayKey = key;
   $("today-date").textContent = dayTitle(day);
   $("upcoming-panel").hidden = !todayTasks.length;
-  $("overdue-panel").hidden = !overdue.length;
-  $("schedule-empty").hidden = !!(todayTasks.length || planned.length || overdue.length);
-  const more = $("expand-overdue");
-  const limit = 2;
-  if (overdue.length <= limit) expandOverdue = false;
-  more.hidden = overdue.length <= limit;
-  more.setAttribute("aria-expanded", String(expandOverdue));
-  more.textContent = expandOverdue ? "Show fewer" : "Show all " + overdue.length + " overdue";
-  const visible = expandOverdue ? overdue : overdue.slice(0, limit);
-  $("overdue-list").replaceChildren(...visible.map(task => taskRow(task, true)));
+  $("schedule-empty").hidden = !!(todayTasks.length || planned.length || overdue.length || missed.length);
+  expandOverdue = renderAlertPanel("overdue", overdue, expandOverdue, "overdue deadlines");
+  expandMissed = renderAlertPanel("missed", missed, expandMissed, "missed reminders");
   $("today-list").replaceChildren(...todayTasks.map((task) => taskRow(task, true)));
   $("planned-panel").hidden = !planned.length;
   $("planned-list").replaceChildren(...planned.map(task => taskRow(task, true)));
-  $("overdue-count").textContent = overdue.length;
   $("upcoming-count").textContent = todayTasks.length;
+}
+
+function renderAlertPanel(id, items, expanded, label) {
+  $(id + "-panel").hidden = !items.length;
+  $(id + "-count").textContent = items.length;
+  const more = $("expand-" + id);
+  more.hidden = items.length <= 2;
+  expanded = expanded && !more.hidden;
+  more.setAttribute("aria-expanded", String(expanded));
+  more.textContent = expanded ? "Show fewer" : "Show all " + items.length + " " + label;
+  const visible = expanded ? items : items.slice(0, 2);
+  $(id + "-list").replaceChildren(...visible.map(task => taskRow(task, true)));
+  return expanded;
 }
 
 $("expand-overdue").onclick = () => {
   expandOverdue = !expandOverdue;
+  renderToday(true);
+};
+$("expand-missed").onclick = () => {
+  expandMissed = !expandMissed;
   renderToday(true);
 };
 
@@ -397,14 +438,15 @@ function changeReviewRow(change) {
 
 function renderReview() {
   const needsTime = tasks.filter((task) => !task.completed && task.needs_review);
-  const count = needsTime.length + changes.length + recoveryCount();
+  const reviewItems = needsTime.length + changes.length + recoveryCount();
+  const count = reviewItems + failedBackupCount();
   $("review-count").hidden = count === 0;
   $("review-count").textContent = count;
   $("review-count").classList.toggle("large", count > 9);
   $("review-nav").title = count ? `Review · ${count} pending` : "Review";
   $("review-nav").setAttribute("aria-label", $("review-nav").title);
-  $("today-review").hidden = count === 0;
-  $("today-review-label").textContent = `${count} ${count === 1 ? "capture needs" : "items need"} review`;
+  $("today-review").hidden = reviewItems === 0;
+  $("today-review-label").textContent = `${reviewItems} ${reviewItems === 1 ? "capture needs" : "items need"} review`;
   $("review-empty").hidden = count > 0;
   const rows = needsTime.map((task) => {
     const row = reviewCard(task.title, task.entry?.transcript || task.title, task.entry);
@@ -515,13 +557,14 @@ async function checkTasksRequest() {
 })();
 
 const moveDialog = $("move-dialog");
-$("move-open").onclick = showMove;
+$("move-open").onclick = () => showMove(false);
+$("move-missed").onclick = () => showMove(true);
 $("move-cancel").onclick = () => moveDialog.close();
 moveDialog.oncancel = event => {
   if ($("move-cancel").disabled) event.preventDefault();
 };
 
-function showMove() {
+function showMove(reminders) {
   const target = $("move-date");
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -530,7 +573,9 @@ function showMove() {
   $("move-error").textContent = "";
   const previewTime = Date.now();
   const previewDay = today();
-  const rows = tasks.filter(task => !task.completed && dueTime(task) <= previewTime).sort(byDue).map(task => {
+  $("move-title").textContent = reminders ? "Reschedule missed reminders" : "Reschedule overdue tasks";
+  const rows = tasks.filter(task => reminders ? !missedDeadline(task, previewDay) && missedReminder(task, previewTime)
+    : missedDeadline(task, previewDay)).sort(byDue).map(task => {
     const label = document.createElement("label");
     const check = document.createElement("input");
     check.type = "checkbox";
@@ -549,7 +594,7 @@ function showMove() {
       const dates = [];
       const arrow = check.checked && target.value ? " → " + shortDate(target.value) : "";
       if (task.deadline && task.deadline < previewDay) dates.push("Deadline " + shortDate(task.deadline) + arrow);
-      if (task.due && Date.parse(task.due) <= previewTime) {
+      if (missedReminder(task, previewTime)) {
         const due = new Date(task.due);
         dates.push("Reminder " + shortDate(dateTimeInput(due).slice(0, 10)) + arrow +
           " at " + due.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }));
@@ -565,11 +610,11 @@ function showMove() {
   $("move-form").onsubmit = async event => {
     event.preventDefault();
     if (previewDay !== today() || selected().some(({ task }) =>
-      Date.parse(task.due) > previewTime && Date.parse(task.due) <= Date.now())) {
+      !missedReminder(task, previewTime) && missedReminder(task))) {
       $("move-error").textContent = "The schedule changed. Reopen the preview.";
       return;
     }
-    const items = selected().map(({ task: { id, due, deadline } }) => ({ id, due, deadline }));
+    const items = selected().map(({ task: { id, due, deadline, reminded } }) => ({ id, due, deadline, reminded: !!reminded }));
     const controls = [...event.target.elements];
     controls.forEach(el => el.disabled = true);
     try {
