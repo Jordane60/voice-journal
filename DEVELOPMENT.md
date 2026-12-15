@@ -18,6 +18,8 @@ npm run test:cpu
   The browser uses synthetic data with a simulated Tauri bridge. It does not
   require a running app, microphone, or speech model.
 - `npm test` runs both the UI suite and locked Rust CPU tests.
+- `node scripts/desktop-icons.mjs` regenerates the Windows, tray, and window
+  icons from `docs/assets/voice-journal.svg` using Edge.
 - `npm run build:dev` builds the CPU executable in `src-tauri/target/debug`.
   Quit any running instance through its tray menu before launching another build.
   Check native window behavior, audio, and shortcuts separately when those change.
