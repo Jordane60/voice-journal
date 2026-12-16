@@ -15,7 +15,9 @@ npm run test:cpu
 - `npm run test:ui` adds headless Edge checks for both window sizes, navigation,
   task rendering, search, tray keyboard movement, reminder queues, draft
   protection, failed capture and journal writes, and the microphone level
-  display. Open `src-tauri/target/ui-preview/` for the screenshots.
+  display. It also checks Dictate contrast across the five daylight phases,
+  action target sizes, and tray keyboard focus in forced colors.
+  Open `src-tauri/target/ui-preview/` for the screenshots.
   The browser uses synthetic data with a simulated Tauri bridge. It does not
   require a running app, microphone, or speech model.
 - `npm test` runs both the UI suite and locked Rust CPU tests.
@@ -26,6 +28,28 @@ npm run test:cpu
   Check native window behavior, audio, and shortcuts separately when those change.
 - `npm run build:windows` builds the optimized Vulkan version. It needs the
   Windows Vulkan SDK, LLVM, and a short Cargo target directory.
+
+## Interface conventions
+
+Use the shared variables at the top of `ui/style.css` for type, spacing,
+colors, and control sizes. The same sheet loads in the workspace, tray,
+recording indicator, reminder card, and Quick capture.
+
+- Keep Georgia for journal text and page headings. Use Segoe UI for controls,
+  dates, and status messages. Keep small type for short labels and shortcuts.
+- Let `ui/daylight.js` set the workspace accent. Pair it with the dark ink
+  color on filled buttons. Give errors, recording, and missed deadlines a
+  text or shape cue that remains clear when Windows overrides the colors.
+- Keep icon artwork small inside a larger button. Check keyboard navigation
+  with Tab in the workspace and arrow keys in the tray. Forced colors can
+  remove shadows, so use a visible outline for keyboard focus.
+- Put decorative animation inside the no-preference motion query. Test with
+  reduced motion enabled so recording and selection remain recognizable.
+
+For a visual change, compare synthetic previews at 1080 × 740 and 700 × 420.
+Check wrapped task names, the last visible action in a short dialog, and
+each affected popup at its actual size. The Edge tests simulate the Tauri
+bridge. Native Windows scaling and focus handoff need separate verification.
 
 ## One branch per update
 
