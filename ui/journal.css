@@ -29,7 +29,8 @@
 #month-days [aria-current=date] { box-shadow: inset 0 0 0 1px var(--accent); }
 #month-days [aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 #month-days [aria-pressed=true]::after { background: currentColor; }
-#month-days button:focus-visible { outline-offset: -2px; outline-color: var(--warm); }
+#month-days button:focus-visible { outline-offset: -2px; }
+#month-days [aria-pressed="true"]:focus-visible { outline-color: var(--accent-ink); }
 #show-pins { margin: 9px 0 0 -5px; }
 #days { margin-top: 5px; min-height: 0; }
 #days button { min-height: 31px; }

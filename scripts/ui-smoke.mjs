@@ -205,12 +205,63 @@ async function snapshot(name) {
   assert.deepEqual(errors, []);
 }
 
+async function checkActionTargets(selector) {
+  const sizes = await page.locator(selector).evaluateAll(buttons =>
+    buttons.map(button => [button.offsetWidth, button.offsetHeight]));
+  assert.ok(sizes.length && sizes.every(([w, h]) => Math.min(w, h) >= 28),
+    selector + " needs at least 28px per action, got " + JSON.stringify(sizes));
+}
+
+async function checkCompletionTarget(selector) {
+  // The visible circle is smaller than its clickable area.
+  const usable = await page.locator(selector).first().evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    return [[-12, 0], [12, 0], [0, -12], [0, 12]].every(([dx, dy]) =>
+      button.contains(document.elementFromPoint(x + dx, y + dy)));
+  });
+  assert.ok(usable, selector + " needs a 24px clickable area");
+}
+
+async function checkDaylight() {
+  // Measure the rendered Dictate button after each clock change, without transitions.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const backgrounds = new Set();
+  for (const hour of ["06", "10", "17", "20", "23"]) {
+    await page.clock.setFixedTime(new Date("2026-12-14T" + hour + ":00:00-05:00"));
+    await open("index", 1080, 740);
+    await page.waitForSelector(".recent-capture");
+    const { background, contrast } = await page.locator("#record").evaluate(button => {
+      const style = getComputedStyle(button);
+      const ctx = document.createElement("canvas").getContext("2d");
+      function luminance(color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, value => {
+          const c = value / 255;
+          return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+        });
+        return .2126 * r + .7152 * g + .0722 * b;
+      }
+      const bg = luminance(style.backgroundColor);
+      const fg = luminance(style.color);
+      return { background: style.backgroundColor, contrast: (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05) };
+    });
+    backgrounds.add(background);
+    assert.ok(contrast >= 4.5, "Low Dictate contrast at " + hour + ":00");
+    if (hour === "06" || hour === "20") await snapshot("today-hour-" + hour);
+  }
+  assert.equal(backgrounds.size, 5, "Each daylight phase should reach the workspace controls");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 try {
   for (const [width, height] of [[1080, 740], [700, 420]]) {
     await open("index", width, height);
     await page.waitForSelector("#missed-list .task-row");
     await page.waitForSelector("#today-list .task-row");
     await snapshot("today-" + width);
+    await checkCompletionTarget("#today-list .task-check");
     for (const selector of [".recent-capture", "#today-list .task-meta", "#missed-list .task-meta"]) {
       const box = await page.locator(selector).first().boundingBox();
       assert.ok(box && box.y + box.height <= height, selector + " is below the fold");
@@ -220,6 +271,7 @@ try {
       await page.click("#" + view + "-nav");
       if (view === "journal") await page.waitForSelector(".entry");
       if (view === "tasks") {
+        await checkActionTargets("#task-list .task-actions button");
         const rows = page.locator("#task-list .task-row");
         assert.equal(await rows.count(), 3);
         const last = await rows.last().boundingBox();
@@ -242,7 +294,9 @@ try {
         assert.ok(scroll.y + scroll.height <= footer.y + 1, "Settings footer overlaps content");
       }
       await snapshot(view + "-" + width);
+      if (view === "tasks") await checkCompletionTarget("#task-list .task-check");
       if (view === "journal") {
+        await checkActionTargets(".entry-actions button");
         const actions = page.locator(".entry-actions").first().getByRole("button");
         assert.equal(await actions.count(), 3);
         await actions.first().focus();
@@ -506,6 +560,7 @@ try {
     await page.waitForSelector("#journal-view .entry:focus");
     assert.equal(await page.textContent(".entry:focus .body"), draft);
   }
+  await checkDaylight();
   await page.clock.setFixedTime(new Date("2026-12-14T10:10:00-05:00"));
   await open("index", 880, 520);
   await page.waitForSelector(".recent-capture");
@@ -634,6 +689,14 @@ try {
   assert.ok(menuHeight <= 430);
   await page.setViewportSize({ width: 284, height: menuHeight });
   await snapshot("tray");
+  // Forced colors suppress box shadows, so keyboard focus needs a real outline.
+  await page.emulateMedia({ forcedColors: "active" });
+  assert.ok(await page.locator(".tray-actions button:focus").evaluate(button => {
+    const style = getComputedStyle(button);
+    return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+  }), "Tray focus disappears in forced colors");
+  await snapshot("tray-forced-colors");
+  await page.emulateMedia({ forcedColors: "none" });
   assert.equal(await page.textContent("#tray-quick"), "Ctrl+Alt+N");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
