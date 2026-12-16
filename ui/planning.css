@@ -2,7 +2,7 @@
 .tool-heading, .recovery-tools, .recovery-player, .recovery-card summary {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
-.task-section .text-button, #move-open, #show-pins { font-size: var(--small); color: var(--accent); }
+.task-section .text-button, #move-open, #show-pins { font-size: var(--small); color: var(--action); }
 #move-open { padding: 1px 4px; font-weight: 500; margin-left: auto; }
 #task-dialog { width: min(480px, 92vw); }
 .date-pair { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(120px, 1fr); gap: 14px; }

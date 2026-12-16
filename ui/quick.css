@@ -9,10 +9,10 @@ header, footer { display: flex; gap: 9px; align-items: center; user-select: none
 header { padding: 11px 17px 0; cursor: move; }
 header > :not(button) { pointer-events: none; }
 header .brand-mark { width: 24px; height: 24px; }
-h1 { font: 650 14px/1.4 "Segoe UI", sans-serif; letter-spacing: 0; }
-header time, #message, #word-count { color: var(--muted); font-size: 12px; }
+h1 { font: 650 var(--control)/1.4 var(--ui); letter-spacing: 0; }
+header time, #message, #word-count { color: var(--muted); font-size: var(--small); }
 header time { padding-left: 10px; border-left: 1px solid var(--line); }
-#hide { padding: 2px 7px; margin-left: auto; font-size: 12px; border-color: var(--line); border-radius: 6px; }
+#hide { min-height: 28px; padding: 2px 7px; margin-left: auto; font-size: var(--small); border-color: var(--line); border-radius: var(--control-radius); }
 textarea {
   flex: 1; min-height: 0; margin: 13px 12px 12px 18px; padding: 0 6px 0 12px;
   color: var(--text); font: 18px/1.5 var(--book); caret-color: var(--accent);
@@ -25,7 +25,7 @@ footer { padding: 10px 16px; border-top: 1px solid var(--line); background: #000
 #message.error { color: var(--danger); }
 #message kbd { font: inherit; color: var(--text); }
 #word-count { margin-left: auto; flex: none; }
-#save { flex: none; font-size: 13px; }
+#save { flex: none; font-size: var(--metadata); }
 #save span { margin-left: 6px; }
 @media (prefers-reduced-motion: no-preference) {
   main { animation: appear var(--settle); }
