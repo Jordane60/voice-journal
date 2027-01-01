@@ -95,3 +95,10 @@ npm run build:dev
 
 Use synthetic examples for bug reports and screenshots. Leave personal notes,
 recordings, speech models, and local settings out of contributions.
+
+## How this started
+
+Voice Journal began as a small personal note-taking app: press a shortcut, say
+a thought, and keep it in a Markdown file. It has since also become an
+exploration of agentic design, meaning what happens when AI agents help design,
+build, and refine a real app while a person sets the direction.
