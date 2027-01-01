@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little street</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@500;600&display=swap">
+<style>
+body{margin:0;background:#101216}a{color:#c3c8d1}a:hover{color:#fff}
+@media (max-width:480px){[aria-label="Tile shape"] button{padding:0 8px!important}[aria-label="Tile shape"]~button{padding:0 12px!important}}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8fb4ff;outline-offset:-2px;border-radius:6px}
+.q{opacity:0;transition:opacity .25s}.tile:hover .q,.tile:focus-within .q{opacity:1}
+@media(hover:none){.q{opacity:1}}
+.cap *{pointer-events:none}.tile:hover .cap button,.cap:focus-within button,.cap textarea{pointer-events:auto}
+@media(hover:none){.cap button{pointer-events:auto}}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes risen{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.deck-sw{left:6px}
+@container (min-aspect-ratio: 9/5) and (max-height: 330px){.deck-sw{left:calc(38% + 6px)}}
+.tile{container-type:size}
+.art{position:absolute;left:0;top:0;width:100%;height:calc(100% - 112px)}
+.cap{left:14px;right:14px;bottom:8px;height:100px;overflow:auto}
+.cap button{pointer-events:auto!important}
+@container (min-aspect-ratio: 9/5) and (max-height: 330px){.art{left:38%;width:62%;height:100%}.cap{right:auto;width:calc(38% - 24px);top:10px;height:auto}}
+@container (max-width: 260px){.art{height:calc(100% - 150px)}.cap{height:138px}}
+@keyframes bar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.bar{animation:bar .9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 520px; box-sizing: border-box; background: #101216; font-family: Figtree, sans-serif; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 6px 10px 2px; color: #c3c8d1; font-size: 14px; font-weight: 500">
+<div role="group" aria-label="Tile shape" style="display: flex; margin-right: auto"><sc-for list="{{ lays }}" as="l" hint-placeholder-count="5"><button onClick="{{ l.pick }}" aria-pressed="{{ l.on }}" style="height: 44px; padding: 0 13px; border: 0; border-radius: 6px; background: {{ l.bg }}; color: {{ l.ink }}; font: 500 14px Figtree, sans-serif; cursor: pointer">{{ l.name }}</button></sc-for></div>
+<label style="display: flex; align-items: center; gap: 10px; height: 44px">Time of day<input type="range" min="0" max="1439" value="{{ hour }}" onChange="{{ setHour }}" style="width: 130px; accent-color: #f2f3f5"><span style="width: 66px; font-variant-numeric: tabular-nums">{{ hourName }}</span></label>
+<button onClick="{{ record }}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #f2f3f5; color: #15171b; font: 600 14px Figtree, sans-serif; cursor: pointer">{{ recLabel }}</button>
+</div>
+<div style="position: relative; overflow: hidden; flex: 1 1 0; min-height: 0; margin: 0 5px 5px">
+<div aria-hidden="true" style="position: absolute; box-sizing: border-box; padding: 5px; transition: left .5s cubic-bezier(.3,.9,.3,1), top .5s cubic-bezier(.3,.9,.3,1), width .5s cubic-bezier(.3,.9,.3,1), height .5s cubic-bezier(.3,.9,.3,1); left: {{ n1.l }}; top: {{ n1.t }}; width: {{ n1.w }}; height: {{ n1.h }}; opacity: {{ n1.o }}"><div style="height: 100%; box-sizing: border-box; overflow: hidden; border-radius: 8px; background: #1d2026; padding: 24px; display: flex; flex-direction: column; gap: 14px"><i style="display: block; width: 34%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 62%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 48%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 0%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 70%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 56%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 66%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 30%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 0%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 44%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 58%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 72%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 40%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 64%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 22%; height: 8px; border-radius: 4px; background: #2d313a"></i></div></div>
+<div aria-hidden="true" style="position: absolute; box-sizing: border-box; padding: 5px; transition: left .5s cubic-bezier(.3,.9,.3,1), top .5s cubic-bezier(.3,.9,.3,1), width .5s cubic-bezier(.3,.9,.3,1), height .5s cubic-bezier(.3,.9,.3,1); left: {{ n2.l }}; top: {{ n2.t }}; width: {{ n2.w }}; height: {{ n2.h }}; opacity: {{ n2.o }}"><div style="height: 100%; box-sizing: border-box; overflow: hidden; border-radius: 8px; background: #1d2026; padding: 24px; display: flex; flex-direction: column; gap: 14px"><i style="display: block; width: 42%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 70%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 55%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 28%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 0%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 60%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 48%; height: 8px; border-radius: 4px; background: #2d313a"></i><i style="display: block; width: 66%; height: 8px; border-radius: 4px; background: #2d313a"></i></div></div>
+<div style="position: absolute; box-sizing: border-box; padding: 5px; transition: left .5s cubic-bezier(.3,.9,.3,1), top .5s cubic-bezier(.3,.9,.3,1), width .5s cubic-bezier(.3,.9,.3,1), height .5s cubic-bezier(.3,.9,.3,1); left: {{ tile.l }}; top: {{ tile.t }}; width: {{ tile.w }}; height: {{ tile.h }}"><section class="tile" aria-label="Little street" style="position: relative; height: 100%; overflow: hidden; border-radius: 8px; background: #1b2440">
+<canvas ref="{{ cv }}" aria-hidden="true" class="art" style="display: block; touch-action: none"></canvas>
+<div class="cap" ref="{{ cap }}" style="position: absolute; color: #fff3df; --fs: {{ fs }}">
+<div style="display: flex; align-items: center; min-height: 32px; white-space: nowrap; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums"><span aria-live="polite" style="margin-right: 6px">{{ capTop }}</span><sc-for list="{{ navs }}" as="n" hint-placeholder-count="2"><button class="q" onClick="{{ n.go }}" aria-label="{{ n.name }}" style="flex: none; width: 29px; height: 44px; margin: -6px 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ n.d }}"></path></svg></button></sc-for><sc-if value="{{ canEdit }}" hint-placeholder-val="{{ false }}"><button class="q" onClick="{{ edit }}" style="height: 44px; margin: -6px 0; padding: 0 5px; border: 0; background: transparent; color: inherit; font: 600 14px Figtree, sans-serif; cursor: pointer">Edit</button></sc-if><sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}"><button onClick="{{ save }}" style="height: 44px; margin: -6px 0; padding: 0 8px; border: 0; background: transparent; color: inherit; font: 600 14px Figtree, sans-serif; text-decoration: underline; cursor: pointer">Save</button></sc-if></div>
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}"><p style="margin: 2px 0 0; font-family: 'Young Serif', serif; font-size: var(--fs, 20px); line-height: 1.22; text-wrap: pretty; animation: {{ capAnim }}">{{ capText }}</p></sc-if>
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}"><textarea aria-label="Entry text" value="{{ draft }}" onChange="{{ setDraft }}" rows="4" style="width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 6px; background: #ffffff; color: #15171b; font: 500 16px/1.35 Figtree, sans-serif"></textarea></sc-if>
+</div>
+
+</section></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  state = { entries: this.seed(), q: '', editId: null, draft: '', rec: false, recS: 0, hot: null, lay: 'half', open: true, leaving: false, flash: null, sel: null, f: 0, pin: null, hour: null, scrub: null, pal: 0 };
+  seed() {
+    return [[0, 512, "quick note", "Woke up before the alarm and the whole street was quiet."], [0, 565, "dictation", "Leftover pie for breakfast, no regrets. I want to keep today slow. Fix the squeaky kitchen drawer, call Aunt Rosa back, and then nothing at all until the film tonight."], [0, 742, "quick note", "The drawer was one loose screw. Two years of squeaking, one loose screw."], [1, 640, "dictation", "The kids next door built a snowman with a colander for a hat. We stood at the window with coffee and watched them argue about the arms for about ten minutes. Best show on this week."], [1, 1290, "quick note", "Too much food, exactly enough people."], [2, 1105, "typed", "Wrapped the last present with a map because the paper ran out. Looks better than the others."], [3, 455, "quick note", "Idea: label the spice jars on the lids, not the sides."], [3, 1330, "quick note", "Read forty pages and didn't touch my phone once."], [4, 800, "dictation", "Walked the long way round the reservoir. The water was completely flat and there was one heron standing on the old jetty like it owned the place. I should bring the good camera next time and go earlier, before the dog walkers."], [5, 22, "quick note", "Can't sleep. The wind sounds like the sea tonight."], [5, 530, "quick note", "Porridge with burnt sugar on top. Write that one down."], [6, 1180, "dictation", "Pottery class, week three. My bowl collapsed again, but slower than last time, which the teacher says is progress. Everyone's bowls look like the person who made them."], [7, 610, "quick note", "The bakery on Mill Lane does a rye loaf on Saturdays only."], [7, 1015, "typed", "Paint colour for the hallway: the green from the old library doors."], [8, 1260, "quick note", "Rang Sam. Forty minutes about nothing, felt great."], [9, 480, "quick note", "New running shoes. Suspiciously fast."], [9, 845, "quick note", "Lunch outside in December, coat on, sun out."], [10, 1395, "dictation", "I keep thinking about what Priya said, that you don't need a reason to start something, you only need a Tuesday. So on Tuesday I'm going to start the garden plan. Raised beds by the fence, herbs near the door, and one ridiculous sunflower."], [11, 700, "quick note", "The train was late, and I got to finish the chapter."], [13, 515, "quick note", "Frost on the inside of the shed window, like feathers."], [13, 1120, "quick note", "Soup tip: add the lemon after the heat is off."], [14, 955, "dictation", "Finally cleared the box room. Found the postcards from the Lisbon trip, a key that fits nothing, and my old sketchbook. Some of the drawings are honestly not bad. Keeping the key too."], [15, 1310, "quick note", "Learned three chords. My fingers have filed a complaint."], [16, 560, "quick note", "Overheard at the market: these apples have opinions."], [17, 1230, "typed", "Film list: the one with the lighthouse, the one Sam won't stop quoting."], [18, 445, "quick note", "Pink sky for about ninety seconds."], [18, 1065, "dictation", "The garden plan is on paper now. It's mostly arrows. If the beds go in by March there's time for beans, and I can borrow the big drill from next door instead of buying one."], [20, 780, "quick note", "Found a shortcut through the allotments."], [21, 1350, "quick note", "Good tired today, not bad tired."], [22, 625, "dictation", "Pancakes went wrong and then went right. The trick was a hotter pan and more patience, which is probably true of other things as well."], [23, 1140, "quick note", "The choir practises on Thursdays with the windows open."], [24, 35, "quick note", "Dreamt the house had one more room."], [25, 900, "quick note", "Returned the library books. Left with more library books."], [26, 1205, "dictation", "Pottery class, week one. I made something. It might be a cup. The clay does whatever you're worried it will do, so the whole evening is really about not worrying."], [28, 735, "quick note", "Heron at the reservoir again, same post."], [29, 1275, "typed", "Try the café with the blue door before it gets famous."], [30, 500, "quick note", "First proper frost. Scraped the car with a library card."], [31, 1045, "dictation", "Started talking to this thing instead of typing. It feels odd for the first ten seconds and then it doesn't. I say more than I'd write, and it sounds more like me."], [33, 820, "quick note", "The big oak dropped all its leaves in one afternoon."], [34, 1160, "quick note", "Note to self: the good scissors live in the blue tin."]].map((r, i) => ({ id: i, d: r[0], m: r[1], kind: r[2], text: r[3], secs: r[2] === 'typed' ? 0 : Math.max(3, Math.round(r[3].split(' ').length / 2.4)) }));
+  }
+  date(d, o) { const n = new Date(2026, 11, 26 - d); return n.toLocaleDateString('en-US', o); }
+  dayName(d) { return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : this.date(d, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  time(m) { const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); }
+  meta(e) { return this.time(e.m) + ' · ' + e.kind + (e.secs ? ' · ' + e.secs + 's' : ''); }
+  hit(e) { const q = this.state.q.trim().toLowerCase(); return !q || e.text.toLowerCase().includes(q); }
+  still() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  now() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+  rnd(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+  sorted() { return [...this.state.entries].sort((a, b) => a.d - b.d || b.m - a.m); }
+  row(e) {
+    const editing = this.state.editId === e.id;
+    return { ...e, meta: this.meta(e), day: this.dayName(e.d), editing, reading: !editing,
+      edit: () => this.setState({ editId: e.id, draft: e.text }),
+      save: () => this.setState((s) => ({ editId: null, entries: s.entries.map((x) => x.id === e.id ? { ...x, text: s.draft } : x) })) };
+  }
+  record() {
+    if (!this.state.rec) {
+      this.t0 = performance.now() / 1000;
+      this.setState({ rec: true, recS: 0, hot: null, pin: null, flash: null, editId: null });
+      this.timer = setInterval(() => this.setState((s) => ({ recS: s.recS + 1 })), 1000);
+      return;
+    }
+    clearInterval(this.timer);
+    this.setState((s) => {
+      const e = { id: s.entries.length, d: 0, m: this.now(), kind: 'quick note', secs: Math.max(1, s.recS), text: 'Your words would land here a moment after you stop talking.' };
+      this.born = { id: e.id, t: performance.now() / 1000 };
+      return { rec: false, q: '', entries: [e, ...s.entries], flash: e.id };
+    });
+    clearTimeout(this.t3);
+    this.t3 = setTimeout(() => this.setState({ flash: null }), 6000);
+  }
+  base() {
+    const s = this.state;
+    return { q: s.q, draft: s.draft, rec: s.rec, quiet: !s.rec, recTime: Math.floor(s.recS / 60) + ':' + String(s.recS % 60).padStart(2, '0'), recLabel: s.rec ? 'Stop' : 'Dictate',
+      setQ: (ev) => this.setState({ q: ev.target.value }), setDraft: (ev) => this.setState({ draft: ev.target.value }), record: () => this.record() };
+  }
+
+  cv = (n) => {
+    this.el = n;
+    if (!n) return;
+    const pt = (ev) => { const b = n.getBoundingClientRect(), s = b.width / n.clientWidth || 1; return { x: (ev.clientX - b.left) / s, y: (ev.clientY - b.top) / s }; };
+    const on = (k, f) => n.addEventListener(k, f, { passive: false });
+    on('pointerdown', (ev) => { const p = pt(ev); this.px = p.x; this.py = p.y; this.last = performance.now() / 1000; this.dn = { ...p, sum: 0, at: this.last }; try { n.setPointerCapture(ev.pointerId); } catch (e) {} this.grab(p); });
+    on('pointermove', (ev) => { const p = pt(ev), now = performance.now() / 1000; this.last = now; if (this.dn) { const dx = p.x - this.dn.x, dy = p.y - this.dn.y; this.dn.sum += Math.abs(dx) + Math.abs(dy); this.drag(p, dx, dy, Math.max(0.004, now - this.dn.at)); this.dn.x = p.x; this.dn.y = p.y; this.dn.at = now; } this.px = p.x; this.py = p.y; });
+    const up = (ev) => { if (!this.dn) return; const p = pt(ev), d = this.dn; this.dn = null; this.last = performance.now() / 1000; if (d.sum < 8) this.tap(p); else this.drop(p); if (ev.pointerType === 'touch') this.px = undefined; };
+    on('pointerup', up); on('pointercancel', up);
+    on('pointerleave', () => { if (!this.dn) this.px = undefined; });
+    on('wheel', (ev) => { ev.preventDefault(); this.last = performance.now() / 1000; this.wheel(Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY); });
+  };
+  cap = (n) => { this.capEl = n; };
+  grab() {} drag() {} drop() {} wheel(d) { this.acc = (this.acc || 0) + d; if (Math.abs(this.acc) > 60) { this.step(this.acc > 0 ? 1 : -1); this.acc = 0; } }
+  tap() { this.frame(performance.now() / 1000); this.setState({ pin: this.hit2 ?? null, editId: null }); }
+  step(k) { const l = this.sorted(), i = l.findIndex((e) => e.id === this.state.pin); const j = i + k; this.last = performance.now() / 1000; this.setState({ editId: null, pin: j < 0 ? null : l[Math.min(l.length - 1, j)].id }); }
+  componentDidMount() {
+    this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.loop = () => { this.raf = requestAnimationFrame(this.loop); this.fr = (this.fr || 0) + 1; const now = performance.now() / 1000; if (this.px === undefined && !this.state.rec && now - (this.last || now) > 4 && this.fr % 2) return; this.frame(now); };
+    this.last = performance.now() / 1000;
+    this.loop();
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); clearInterval(this.timer); clearTimeout(this.t3); }
+  to(a, b, k) { return this.mq.matches ? b : a + (b - a) * (1 - Math.pow(1 - k, this.dt * 60)); }
+  voice(t) { return Math.sin(t * 1.3) < -0.75 ? 0.04 : 0.2 + 0.8 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)); }
+  mix(a, b, t) { const p = (h, i) => parseInt(h.slice(i, i + 2), 16), q = (i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16).padStart(2, '0'); return '#' + q(1) + q(3) + q(5); }
+  lum(h) { const p = (i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2); return p(1) * 0.2126 + p(3) * 0.7152 + p(5) * 0.0722; }
+  clock() { return this.state.hour === null ? this.now() : this.state.hour; }
+  frame(now) {
+    const el = this.el;
+    if (!el) return;
+    const w = el.clientWidth, h = el.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (el.width !== Math.round(w * k) || el.height !== Math.round(h * k)) { el.width = Math.round(w * k); el.height = Math.round(h * k); }
+    const t = this.mq.matches ? 0 : now;
+    this.dt = Math.min(0.05, now - (this.pt0 || now)); this.pt0 = now;
+    if (this.state.pin !== null && this.state.editId === null && this.px === undefined && now - this.last > 40) this.setState({ pin: null });
+    this.lv = this.to(this.lv || 0, this.state.rec && !this.mq.matches ? this.voice(t) : 0, 0.16);
+    this.live = this.state.rec ? now - this.t0 : 0;
+    const c = el.getContext('2d');
+    c.setTransform(k, 0, 0, k, 0, 0);
+    this.hit2 = null; this.say = null;
+    this.draw(c, w, h, t, this.lv);
+    const hot = this.state.rec ? null : this.hit2;
+    if (hot !== this.state.hot || this.say !== this.state.scrub) this.setState({ hot, scrub: this.say });
+    el.style.cursor = this.dn && this.dn.sum > 8 ? 'grabbing' : hot !== null ? 'pointer' : this.over || 'default';
+  }
+  shown() { const s = this.state, by = (id) => id === null || id === undefined ? null : s.entries.find((x) => x.id === id); return s.rec ? null : (this.dn && this.dn.sum > 8 ? by(s.hot) : by(s.pin) || by(s.hot) || (s.scrub ? null : by(s.flash))); }
+  place(box, max) {
+    const n = this.capEl, e = this.shown(), len = e ? e.text.length : 24;
+    if (!n) return;
+    const S = n.style, W = Math.round(box.w);
+    let f = max;
+    while (f > 15 && Math.ceil(len * f * 0.5 / W + 0.35) * f * 1.22 > box.h - 40) f -= 1;
+    const set = (k, v) => { if (S[k] !== v) S[k] = v; };
+    set('left', Math.round(box.l) + 'px'); set('width', W + 'px');
+    if (box.b !== undefined) { set('bottom', Math.round(box.b) + 'px'); set('top', 'auto'); } else { set('top', Math.round(box.t) + 'px'); set('bottom', 'auto'); }
+    if (n.dataset.f !== String(f)) { n.dataset.f = String(f); S.setProperty('--fs', f + 'px'); }
+  }
+  shell() {
+    const s = this.state, L = {
+      half: ['Half', [50, 0, 50, 100], [0, 0, 50, 100], [50, 0, 0, 0]],
+      corner: ['Corner', [62, 52, 38, 48], [0, 0, 62, 100], [62, 0, 38, 52]],
+      strip: ['Strip', [0, 75, 100, 25], [0, 0, 50, 75], [50, 0, 50, 75]],
+      column: ['Column', [79, 0, 21, 100], [0, 0, 45, 100], [45, 0, 34, 100]],
+      full: ['Full', [0, 0, 100, 100], [0, 0, 0, 100], [100, 0, 0, 100]] };
+    if (window.innerWidth < 700) { L.half.splice(1, 3, [0, 42, 100, 58], [0, 0, 100, 42], [0, 0, 0, 0]); L.corner.splice(1, 3, [30, 52, 70, 48], [0, 0, 100, 52], [0, 52, 30, 48]); L.strip.splice(1, 3, [0, 68, 100, 32], [0, 0, 100, 68], [0, 0, 0, 0]); L.column.splice(1, 3, [38, 0, 62, 100], [0, 0, 38, 100], [0, 0, 0, 0]); L.full.splice(1, 3, [0, 0, 100, 100], [0, 0, 0, 0], [0, 0, 0, 0]); }
+    const box = (b) => ({ l: b[0] + '%', t: b[1] + '%', w: b[2] + '%', h: b[3] + '%', o: b[2] && b[3] ? 1 : 0 }), c = L[s.lay], e = this.shown(), b = this.base();
+    if (this.capId !== (e ? e.id : null)) { this.capId = e ? e.id : null; this.flip = !this.flip; }
+    const editing = !!e && s.editId === e.id;
+    return { ...b, cv: this.cv, cap: this.cap, tile: box(c[1]), n1: box(c[2]), n2: box(c[3]),
+      lays: Object.keys(L).map((k) => ({ name: L[k][0], on: s.lay === k, bg: s.lay === k ? '#f2f3f5' : 'transparent', ink: s.lay === k ? '#15171b' : '#c3c8d1', pick: () => this.setState({ lay: k }) })),
+      capTop: s.rec ? b.recTime : e ? this.dayName(e.d) + ', ' + this.time(e.m) : s.scrub || this.date(0, { weekday: 'long', month: 'long', day: 'numeric' }),
+      capText: e ? e.text : '', reading: !!e && !editing, editing, canEdit: !!e && e.id === s.pin && !editing, capAnim: (this.flip ? 'rise' : 'risen') + ' .45s cubic-bezier(.2,.8,.2,1)',
+      navs: s.rec ? [] : [{ name: 'Earlier entry', d: 'M14.5 5.5 8 12l6.5 6.5', go: () => this.step(1) }, { name: 'Later entry', d: 'M9.5 5.5 16 12l-6.5 6.5', go: () => this.step(-1) }],
+      edit: () => this.setState({ editId: e.id, draft: e.text }), save: () => this.setState((q) => ({ editId: null, entries: q.entries.map((x) => x.id === q.editId ? { ...x, text: q.draft } : x) })),
+      hour: this.clock(), hourName: this.time(this.clock()), setHour: (ev) => this.setState({ hour: +ev.target.value }) };
+  }
+
+  get held() { return this.dn; }
+  get lit() { return this.state.pin ?? this.state.hot; }
+  near(x, y, r) { return this.px !== undefined && Math.hypot(this.px - x, this.py - y) < r; }
+  tone(m) { return m < 300 || m >= 1290 ? this.T[0] : m < 720 ? this.T[1] : m < 1050 ? this.T[2] : this.T[3]; }
+  extra() {
+    const s = this.state, e = this.shown(), n = s.entries.filter((x) => x.d === 0).length, len = e ? e.text.length : 0;
+    const o = { fs: len > 140 ? '14px' : len > 60 ? '16px' : '20px' };
+    if (!e) { o.reading = true; o.capText = s.rec ? 'Listening' : n + ' entries today'; }
+    return o;
+  }
+  T = ['#b9c8ff', '#ffd86b', '#ff9d52', '#ff8fc0'];
+  WALL = ['#b5564b', '#3f7a73', '#c98a3c', '#5a679e', '#8f5a7d', '#5b8a58', '#a8724f', '#4f7f9c'];
+  lay(k) {
+    let x = 0; const L = [];
+    for (let d = 0; d < 35; d++) { const wd = (76 + Math.floor(this.rnd(d, 61) * 3) * 12) * k; L.push({ d, x: x + wd, wd }); x += wd + (d % 4 === 3 ? 34 : 7) * k; }
+    return { L, total: x };
+  }
+  sky(m) {
+    const K = [[0, '#0e1533', '#26335e'], [330, '#1a2350', '#4a4a7c'], [420, '#6e79b8', '#ffc3a0'], [540, '#8fc4ee', '#e9f4fb'], [900, '#7fbbea', '#dcedf8'], [1020, '#6f8fd0', '#ffd2a1'], [1090, '#4d4c8f', '#ff9474'], [1170, '#242a5e', '#8a5c8e'], [1260, '#121a3d', '#35406e'], [1440, '#0e1533', '#26335e']];
+    const i = Math.max(1, K.findIndex((q) => q[0] >= m)), a = K[i - 1], b = K[i], q = (m - a[0]) / (b[0] - a[0]);
+    return [this.mix(a[1], b[1], q), this.mix(a[2], b[2], q)];
+  }
+  drag(p, dx) { if (this.dn.sum >= 8) { this.off = (this.off || 0) + dx; this.vel = (this.vel || 0) * 0.5 + dx * 0.5; if (this.state.pin !== null) this.setState({ pin: null, editId: null }); } }
+  wheel(d) { this.off = (this.off || 0) + d; }
+  draw(c, w, h, t, lv) {
+    const s = this.state, hm = this.hm = this.hm === undefined ? this.clock() : this.to(this.hm, this.clock(), 0.12), T = 6.2832;
+    const [top, low] = this.sky(hm), night = hm < 390 || hm > 1140 ? 1 : hm < 480 ? (480 - hm) / 90 : hm > 1050 ? (hm - 1050) / 90 : 0;
+    const k = Math.max(0.42, Math.min(1.6, h / 330, w / 300)), ground = h - 30 * k;
+    const g = c.createLinearGradient(0, 0, 0, ground); g.addColorStop(0, top); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    if (night > 0) for (let i = 0; i < 60; i++) { c.globalAlpha = night * (0.25 + 0.55 * Math.abs(Math.sin(t * 0.6 + i))); c.fillStyle = '#fff'; c.fillRect(this.rnd(i, 1) * w, this.rnd(i, 2) * h * 0.55, 1.6, 1.6); }
+    c.globalAlpha = 1;
+    const day = hm > 360 && hm < 1140, q = day ? (hm - 360) / 780 : ((hm + 300) % 1440) / 660, sx = w * (0.1 + 0.8 * q), sy = h * 0.46 - Math.sin(q * Math.PI) * h * 0.34, sr = 19 * k;
+    const gl = c.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 4.5); gl.addColorStop(0, day ? 'rgba(255,232,160,.55)' : 'rgba(220,230,255,.3)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(sx - sr * 5, sy - sr * 5, sr * 10, sr * 10);
+    c.fillStyle = day ? '#fff0b4' : '#f3f1e2'; c.beginPath(); c.arc(sx, sy, sr, 0, T); c.fill(); if (!day) { c.fillStyle = 'rgba(150,160,190,.28)'; [[-0.3, -0.2, 0.22], [0.35, 0.1, 0.15], [-0.05, 0.45, 0.12]].forEach(([a, b, r]) => { c.beginPath(); c.arc(sx + a * sr, sy + b * sr, r * sr, 0, T); c.fill(); }); }
+    for (let i = 0; i < 4; i++) { const x = ((this.rnd(i, 51) * w + t * (3 + i)) % (w + 240)) - 120, y = h * (0.08 + this.rnd(i, 52) * 0.3); c.fillStyle = night > 0.5 ? 'rgba(120,135,190,.2)' : 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(x, y, 52 * k, 9 * k, 0, 0, T); c.ellipse(x - 16 * k, y - 7 * k, 22 * k, 13 * k, 0, 0, T); c.ellipse(x + 14 * k, y - 5 * k, 26 * k, 11 * k, 0, 0, T); c.fill(); }
+    const { L, total } = this.lay(k), far = Math.max(0, total + 40 - w);
+    const pin = s.entries.find((e) => e.id === s.pin);
+    if (pin && this.seen !== pin.id) { const hz = L[pin.d]; this.off = hz.x - hz.wd / 2 + 20 - w / 2; this.vel = 0; }
+    this.seen = pin ? pin.id : null;
+    if (s.rec) this.off = 0;
+    if (!this.dn && Math.abs(this.vel || 0) > 0.2) { this.off += this.vel; this.vel *= 0.93; }
+    this.off = Math.max(0, Math.min(far, this.off || 0));
+    this.pan = this.to(this.pan || 0, this.off, this.dn ? 0.6 : 0.1);
+    // hills with a distant village, then snowy pines
+    const hill = (col, base, amp, par, wave, seed) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 10; x += 10) { const u = (x - this.pan * par) / (wave * k); c.lineTo(x, ground - base * k - (Math.sin(u + seed) + Math.sin(u * 0.47 + seed * 3) * 0.6) * amp * k); } c.lineTo(w, h); c.fill(); };
+    hill(this.mix(low, '#2b3566', 0.34), 108, 17, 0.12, 80, 1);
+    for (let i = -1; i < w / (46 * k) + 2; i++) { const par = this.pan * 0.2, step = 46 * k, n = i - Math.floor(par / step), x = i * step + (par % step) + this.rnd(n, 71) * 18 * k, y = ground - (74 + this.rnd(n, 72) * 16) * k, hw = (13 + this.rnd(n, 73) * 10) * k; c.fillStyle = this.mix(low, '#1c2450', 0.55); c.fillRect(x, y, hw, 22 * k); c.beginPath(); c.moveTo(x - 2, y); c.lineTo(x + hw / 2, y - 11 * k); c.lineTo(x + hw + 2, y); c.fill(); if (this.rnd(n, 74) > 0.45) { c.fillStyle = 'rgba(255,214,120,' + (0.3 + night * 0.6) + ')'; c.fillRect(x + hw * 0.35, y + 5 * k, 3.4 * k, 4.6 * k); } }
+    hill(this.mix(this.mix(low, '#dfe8ff', 0.45), '#3b4a7c', 0.2 + night * 0.4), 56, 9, 0.3, 120, 4);
+    const pine = (x, y, s2, col) => { c.fillStyle = col; for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(x, y - s2 * (1 - j * 0.22) - s2 * 0.3); c.lineTo(x - s2 * (0.24 + j * 0.1), y - s2 * (0.55 - j * 0.24)); c.lineTo(x + s2 * (0.24 + j * 0.1), y - s2 * (0.55 - j * 0.24)); c.fill(); } };
+    for (let i = -1; i < w / (64 * k) + 2; i++) { const par = this.pan * 0.5, step = 64 * k, n = i - Math.floor(par / step), x = i * step + (par % step) + this.rnd(n, 81) * 30 * k; pine(x, ground - 2, (44 + this.rnd(n, 82) * 46) * k, this.mix(low, '#16392f', 0.72)); }
+    let hit = null;
+    const sn = this.mix('#f4f8ff', top, 0.12 + night * 0.34), trim = this.mix('#fff6e6', '#8890b8', night * 0.45), fs = Math.max(9, 11.5 * k);
+    L.forEach(({ d, x: rx, wd }) => {
+      const x = w - 20 * k - rx + this.pan; if (x > w + 20 || x + wd < -20) return;
+      const es = s.entries.filter((e) => e.d === d).sort((a, b) => a.m - b.m), extraW = s.rec && d === 0 ? 1 : 0, rows = Math.max(2, Math.ceil((es.length + extraW) / 2)), ht = (40 + rows * 38 + this.rnd(d, 62) * 18) * k, y = ground - ht, col = this.mix(this.WALL[(d * 3 + 2) % 8], '#141a36', night * 0.42), style = (d * 7 + 1) % 4;
+      const wall = c.createLinearGradient(x, 0, x + wd, 0); wall.addColorStop(0, this.mix(col, '#ffffff', 0.1)); wall.addColorStop(1, this.mix(col, '#000000', 0.16)); c.fillStyle = wall; c.fillRect(x, y, wd, ht);
+      c.strokeStyle = 'rgba(0,0,0,.13)'; c.lineWidth = 1; for (let yy = y + 8 * k; yy < ground - 4; yy += 8 * k) { c.beginPath(); c.moveTo(x, yy); c.lineTo(x + wd, yy); c.stroke(); }
+      const chx = x + wd * (style % 2 ? 0.2 : 0.7), rh = (style === 1 ? 26 : 34) * k;
+      c.fillStyle = this.mix(col, '#000000', 0.35); c.fillRect(chx, y - rh - 2 * k, 10 * k, rh); c.fillStyle = sn; c.fillRect(chx - 2 * k, y - rh - 5 * k, 14 * k, 4 * k);
+      const roof = this.mix(col, '#10142c', 0.55), shape = (pts) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); };
+      if (style === 0) { shape([[x - 5 * k, y], [x + wd / 2, y - 36 * k], [x + wd + 5 * k, y]]); c.fillStyle = roof; c.fill(); c.strokeStyle = sn; c.lineWidth = 7 * k; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(x - 4 * k, y - 2 * k); c.lineTo(x + wd / 2, y - 37 * k); c.lineTo(x + wd + 4 * k, y - 2 * k); c.stroke(); c.fillStyle = trim; c.beginPath(); c.arc(x + wd / 2, y - 14 * k, 6.5 * k, 0, T); c.fill(); c.fillStyle = night > 0.4 ? '#ffd98a' : '#40507e'; c.beginPath(); c.arc(x + wd / 2, y - 14 * k, 4.5 * k, 0, T); c.fill(); }
+      else if (style === 1) { shape([[x - 4 * k, y], [x + 8 * k, y - 26 * k], [x + wd - 8 * k, y - 26 * k], [x + wd + 4 * k, y]]); c.fillStyle = roof; c.fill(); c.fillStyle = sn; c.beginPath(); c.roundRect(x + 6 * k, y - 31 * k, wd - 12 * k, 8 * k, 4 * k); c.fill(); c.fillStyle = col; c.fillRect(x + wd / 2 - 9 * k, y - 19 * k, 18 * k, 16 * k); c.fillStyle = sn; shape([[x + wd / 2 - 13 * k, y - 18 * k], [x + wd / 2, y - 29 * k], [x + wd / 2 + 13 * k, y - 18 * k]]); c.fill(); c.fillStyle = night > 0.4 ? '#ffd98a' : '#40507e'; c.fillRect(x + wd / 2 - 4 * k, y - 16 * k, 8 * k, 10 * k); }
+      else if (style === 2) { const st = wd / 8; c.fillStyle = col; const pts = [[x, y]]; for (let j = 1; j <= 3; j++) pts.push([x + st * (j - 1), y - 11 * k * j], [x + st * j, y - 11 * k * j]); pts.push([x + wd - st * 3, y - 33 * k]); for (let j = 3; j >= 1; j--) pts.push([x + wd - st * j, y - 11 * k * j], [x + wd - st * (j - 1), y - 11 * k * j]); pts.push([x + wd, y]); shape(pts); c.fill(); c.fillStyle = sn; for (let j = 1; j <= 3; j++) { c.fillRect(x + st * (j - 1) - 2, y - 11 * k * j - 3 * k, st + 4, 4.5 * k); c.fillRect(x + wd - st * j - 2, y - 11 * k * j - 3 * k, st + 4, 4.5 * k); } c.fillRect(x + st * 3, y - 36 * k, wd - st * 6, 4.5 * k); }
+      else { c.fillStyle = roof; c.beginPath(); c.moveTo(x - 4 * k, y); c.quadraticCurveTo(x + wd * 0.06, y - 40 * k, x + wd / 2, y - 40 * k); c.quadraticCurveTo(x + wd * 0.94, y - 40 * k, x + wd + 4 * k, y); c.fill(); c.strokeStyle = sn; c.lineWidth = 7 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + wd * 0.14, y - 26 * k); c.quadraticCurveTo(x + wd / 2, y - 50 * k, x + wd * 0.86, y - 26 * k); c.stroke(); }
+      c.fillStyle = trim; c.fillRect(x - 2 * k, y - 2 * k, wd + 4 * k, 4 * k);
+      for (let i = 0; i < rows * 2; i++) {
+        const ww = 19 * k, wh = 25 * k, wx = x + wd / 2 + (i % 2 ? 7 * k : -7 * k - ww), wy = y + 10 * k + Math.floor(i / 2) * 38 * k, e = es[i], live = extraW && i === es.length, on = e && (s.pin === e.id || (s.hot === e.id && !s.rec));
+        const gw = e ? (this.gw || (this.gw = {}))[e.id] = this.to((this.gw || {})[e.id] ?? 0, on ? 1 : 0, 0.16) : 0;
+        c.fillStyle = trim; c.beginPath(); c.roundRect(wx - 2.5 * k, wy - 2.5 * k, ww + 5 * k, wh + 5 * k, [12 * k, 12 * k, 2, 2]); c.fill();
+        const pane = () => { c.beginPath(); c.roundRect(wx, wy, ww, wh, [9.5 * k, 9.5 * k, 1, 1]); };
+        if (e || live) {
+          const tone = live ? this.tone(this.now()) : this.tone(e.m), flick = live ? 0.45 + lv * 0.55 : 0.92 + 0.08 * Math.sin(t * 2.3 + e.id);
+          const a = c.createRadialGradient(wx + ww / 2, wy + wh * 0.6, 0, wx + ww / 2, wy + wh * 0.6, (30 + gw * 16 + (live ? lv * 30 : 0)) * k); a.addColorStop(0, tone); a.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = (0.16 + night * 0.3 + gw * 0.3) * flick; c.fillStyle = a; c.fillRect(wx - 30 * k, wy - 30 * k, ww + 60 * k, wh + 60 * k); c.globalAlpha = 1;
+          pane(); c.fillStyle = this.mix(tone, '#fff3cf', 0.45 * flick + gw * 0.35); c.fill(); c.save(); c.clip();
+          c.fillStyle = tone; const open = 0.34 - gw * 0.2; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx + ww * open * 1.5, wy); c.quadraticCurveTo(wx + ww * open * 0.3, wy + wh * 0.5, wx + ww * open, wy + wh); c.lineTo(wx, wy + wh); c.fill(); c.beginPath(); c.moveTo(wx + ww, wy); c.lineTo(wx + ww - ww * open * 1.5, wy); c.quadraticCurveTo(wx + ww - ww * open * 0.3, wy + wh * 0.5, wx + ww - ww * open, wy + wh); c.lineTo(wx + ww, wy + wh); c.fill();
+          if (live || (e && this.rnd(e.id, 90) > 0.7)) { c.fillStyle = 'rgba(40,22,30,.72)'; const bx = wx + ww * 0.5, by = wy + wh * 0.62 - (live ? lv * 2 * k : 0); c.beginPath(); c.arc(bx, by, 3.8 * k, 0, T); c.ellipse(bx, by + 10 * k, 6.5 * k, 8 * k, 0, 0, T); c.fill(); }
+          c.restore();
+        } else { pane(); const a = c.createLinearGradient(wx, wy, wx + ww, wy + wh); a.addColorStop(0, this.mix(low, '#26315c', 0.45)); a.addColorStop(1, '#1b2346'); c.fillStyle = a; c.fill(); }
+        c.strokeStyle = trim; c.lineWidth = Math.max(1, 1.4 * k); c.beginPath(); c.moveTo(wx + ww / 2, wy); c.lineTo(wx + ww / 2, wy + wh); c.moveTo(wx, wy + wh * 0.46); c.lineTo(wx + ww, wy + wh * 0.46); c.stroke();
+        c.fillStyle = sn; c.beginPath(); c.roundRect(wx - 4 * k, wy + wh + 1.5 * k, ww + 8 * k, 4.5 * k, 2.5 * k); c.fill();
+        if (e && this.px >= wx - 5 && this.px < wx + ww + 5 && this.py >= wy - 5 && this.py < wy + wh + 7) hit = e.id;
+      }
+      const dw = 17 * k, dx = x + wd / 2 - dw / 2; c.fillStyle = trim; c.beginPath(); c.roundRect(dx - 2 * k, ground - 28 * k, dw + 4 * k, 28 * k, [11 * k, 11 * k, 0, 0]); c.fill(); c.fillStyle = this.mix(this.WALL[(d * 5 + 3) % 8], '#10142c', 0.35 + night * 0.25); c.beginPath(); c.roundRect(dx, ground - 26 * k, dw, 26 * k, [8.5 * k, 8.5 * k, 0, 0]); c.fill(); c.strokeStyle = '#2f7d4a'; c.lineWidth = 3 * k; c.beginPath(); c.arc(x + wd / 2, ground - 17 * k, 4.2 * k, 0, T); c.stroke(); c.fillStyle = '#e4453a'; c.beginPath(); c.arc(x + wd / 2, ground - 12.8 * k, 1.6 * k, 0, T); c.fill();
+      if (es.length && this.px >= x && this.px < x + wd && this.py > y - 36 * k && this.py < ground && hit === null) hit = es[es.length - 1].id;
+      if (d === 0 || es.some((e) => e.id === s.pin)) for (let p = 0; p < (extraW ? 8 : 3); p++) { const q = (t * (extraW ? 0.42 : 0.14) + p / (extraW ? 8 : 3)) % 1; c.fillStyle = 'rgba(235,240,255,' + (1 - q) * 0.5 + ')'; c.beginPath(); c.arc(chx + 5 * k + Math.sin(q * 6 + p) * 6 * k - q * 26 * k, y - rh - 8 * k - q * 68 * k, (3.5 + q * 9 + (extraW ? lv * 4 : 0)) * k, 0, T); c.fill(); }
+      if ((d * 7 + 3) % 9 === 4) { const cxp = x + wd * 0.72, cyp = y - 3 * k; c.fillStyle = '#171a2c'; c.beginPath(); c.ellipse(cxp, cyp - 6 * k, 8 * k, 6 * k, 0, 0, T); c.arc(cxp - 6 * k, cyp - 13 * k, 4.6 * k, 0, T); c.fill(); shape([[cxp - 10.5 * k, cyp - 14 * k], [cxp - 9.5 * k, cyp - 21 * k], [cxp - 6 * k, cyp - 17 * k]]); c.fill(); shape([[cxp - 6 * k, cyp - 17 * k], [cxp - 2.5 * k, cyp - 21 * k], [cxp - 1.5 * k, cyp - 14 * k]]); c.fill(); c.strokeStyle = '#171a2c'; c.lineWidth = 2.6 * k; c.beginPath(); c.moveTo(cxp + 7 * k, cyp - 4 * k); c.quadraticCurveTo(cxp + 17 * k, cyp - 5 * k, cxp + 15 * k + Math.sin(t * 1.4) * 4 * k, cyp - 16 * k); c.stroke(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 ' + fs + 'px Figtree, sans-serif'; c.__lab = 1;
+      (this.labels || (this.labels = [])).push([d === 0 ? 'Today' : this.date(d, { weekday: 'short', day: 'numeric' }), x + wd / 2]);
+      if (d % 4 === 3) this.lamps.push(x - 17 * k);
+    });
+    // snowy street
+    const sg = c.createLinearGradient(0, ground, 0, h); sg.addColorStop(0, sn); sg.addColorStop(1, this.mix(sn, '#4a5890', 0.45)); c.fillStyle = sg; c.fillRect(0, ground, w, h - ground);
+    this.lamps.forEach((x) => { const y = ground - 66 * k; if (night > 0.05) { const a = c.createRadialGradient(x, y, 0, x, y, 52 * k); a.addColorStop(0, 'rgba(255,214,130,' + night * 0.55 + ')'); a.addColorStop(1, 'rgba(255,214,130,0)'); c.fillStyle = a; c.fillRect(x - 52 * k, y - 52 * k, 104 * k, 104 * k); c.fillStyle = 'rgba(255,214,130,' + night * 0.35 + ')'; c.beginPath(); c.ellipse(x, ground + 4 * k, 34 * k, 6 * k, 0, 0, T); c.fill(); } c.strokeStyle = '#1a1f38'; c.lineWidth = 3.4 * k; c.beginPath(); c.moveTo(x, ground + 2); c.lineTo(x, y + 6 * k); c.stroke(); c.fillStyle = night > 0.2 ? '#ffe2a0' : '#7286b4'; c.beginPath(); c.roundRect(x - 6 * k, y - 7 * k, 12 * k, 14 * k, 3 * k); c.fill(); c.fillStyle = '#1a1f38'; c.fillRect(x - 8 * k, y - 11 * k, 16 * k, 4 * k); });
+    this.lamps = [];
+    // someone out walking with a lantern
+    { const x = w + 40 - ((t * 11) % (w + 90)), y = ground + 9 * k, step = Math.sin(t * 6) * 3 * k; c.strokeStyle = '#1c2038'; c.lineWidth = 3 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y - 9 * k); c.lineTo(x - step, y); c.moveTo(x, y - 9 * k); c.lineTo(x + step, y); c.stroke(); c.fillStyle = '#c0473c'; c.beginPath(); c.roundRect(x - 5 * k, y - 23 * k, 10 * k, 16 * k, 4 * k); c.fill(); c.fillStyle = '#f0c8a4'; c.beginPath(); c.arc(x, y - 27 * k, 4.4 * k, 0, T); c.fill(); c.fillStyle = '#1c2038'; c.beginPath(); c.arc(x, y - 29 * k, 4.6 * k, 3.14, T); c.fill(); const lx = x - 9 * k, ly = y - 11 * k; const a = c.createRadialGradient(lx, ly, 0, lx, ly, 18 * k); a.addColorStop(0, 'rgba(255,214,130,' + (0.25 + night * 0.5) + ')'); a.addColorStop(1, 'rgba(255,214,130,0)'); c.fillStyle = a; c.fillRect(lx - 18 * k, ly - 18 * k, 36 * k, 36 * k); c.fillStyle = '#ffdf8e'; c.fillRect(lx - 2.5 * k, ly - 3 * k, 5 * k, 6 * k); }
+    c.font = '600 ' + fs + 'px Figtree, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = night > 0.4 ? '#f6f2ff' : '#26305a'; (this.labels || []).forEach(([tx, x]) => c.fillText(tx, x, h - 12 * k)); this.labels = [];
+    for (let i = 0; i < 70; i++) { const sp = 9 + this.rnd(i, 91) * 16, y = (this.rnd(i, 92) * h + (this.mq.matches ? 0 : t * sp)) % h, x = (this.rnd(i, 93) * w + Math.sin(t * 0.6 + i) * 12 + this.pan * 0.6) % w; c.globalAlpha = 0.35 + this.rnd(i, 94) * 0.45; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, (0.8 + this.rnd(i, 95) * 1.5) * Math.max(0.7, k), 0, T); c.fill(); }
+    c.globalAlpha = 1; this.hit2 = hit; this.over = far > 0 ? 'grab' : null;
+  }
+  lamps = [];
+  renderVals() { return { ...this.shell(), ...this.extra() }; }
+}
+</script>
+</body>
+</html>

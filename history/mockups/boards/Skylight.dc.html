@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skylight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500&display=swap">
+<style>
+body{margin:0;background:#c3cad6}a{color:#fff}a:hover{color:#ddd}
+.bar input::placeholder{color:currentColor;opacity:1}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:-3px;border-radius:8px}
+.sl{transition:height .22s cubic-bezier(.2,.9,.3,1),opacity .3s}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes upp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes lidopen{from{clip-path:inset(47% 6% round 14px)}to{clip-path:inset(0 round 14px)}}
+@keyframes lidshut{from{clip-path:inset(0 round 14px)}to{clip-path:inset(50% 12% round 14px)}}
+@keyframes come{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes bar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.bar{animation:bar .9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: #c3cad6; font-family: Figtree, sans-serif">
+<sc-if value="{{ shut }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center">
+<p style="margin: 0; font-size: 17px; color: #1a2233">The journal is closed. This is your desktop.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px"><button onClick="{{ show }}" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 8px; background: #ffffff; color: #15171b; font: 600 16px Figtree, sans-serif; cursor: pointer">Open with Ctrl + Alt + O</button><button onClick="{{ record }}" style="min-height: 48px; padding: 0 20px; border: 2px solid #1a2233; border-radius: 8px; background: transparent; color: #1a2233; font: 600 16px Figtree, sans-serif; cursor: pointer">{{ talkLabel }}</button></div></div></sc-if>
+<sc-if value="{{ peek }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 50%; bottom: 28px; width: min(480px, 90vw); box-sizing: border-box; margin-left: calc(min(480px, 90vw) / -2); background: {{ peekBg }}; color: {{ peekInk }}; border-radius: 14px; padding: 14px 20px 16px; animation: come .45s cubic-bezier(.2,.8,.2,1)"><p style="margin: 0 0 2px; font-size: 13px; font-weight: 500">{{ peekMeta }}</p><p style="margin: 0; font: 400 20px/1.3 'Bricolage Grotesque', sans-serif">{{ peekText }}</p></div></sc-if>
+<sc-if value="{{ up }}" hint-placeholder-val="{{ true }}"><div style="position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; box-sizing: border-box"><div style="filter: drop-shadow(0 24px 34px #2a344a55); width: min(760px, 100%); height: min(560px, 100%)"><div ref="{{ win }}" style="position: relative; height: 100%; box-sizing: border-box; border-radius: 14px; overflow: hidden; background: {{ bg }}; color: {{ ink }}; transition: background .7s, color .45s; display: flex; flex-direction: column; animation: {{ blind }}">
+<div aria-hidden="true" style="position: absolute; width: {{ sr }}; height: {{ sr }}; left: {{ sx }}; top: {{ sy }}; margin: calc({{ sr }} / -2); border-radius: 50%; background: {{ sun }}; transition: left .9s cubic-bezier(.3,.8,.2,1), top .9s cubic-bezier(.3,.8,.2,1), background .7s"></div>
+<div class="bar" style="position: relative; display: flex; align-items: center; padding: 6px 18px 0 30px"><input aria-label="Search entries" placeholder="Search" value="{{ q }}" onChange="{{ find }}" style="flex: 1 1 0; min-width: 0; height: 48px; border: 0; background: transparent; padding: 0; font: 500 15px Figtree, sans-serif; color: inherit"><button onClick="{{ record }}" style="height: 48px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 500 15px Figtree, sans-serif; cursor: pointer">{{ recLabel }}</button><button onClick="{{ hide }}" style="height: 48px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 500 15px Figtree, sans-serif; cursor: pointer">Close</button></div>
+<div style="position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; padding: 0 30px"><div style="margin: auto 0; width: 100%; animation: {{ turn }}">
+<sc-if value="{{ one.reading }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; max-width: 21em; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 400; font-size: {{ size }}; line-height: 1.16; letter-spacing: -0.02em; text-wrap: pretty">{{ one.text }}</p></sc-if>
+<sc-if value="{{ one.editing }}" hint-placeholder-val="{{ false }}"><textarea aria-label="Entry text" value="{{ draft }}" onChange="{{ setDraft }}" rows="5" style="width: 100%; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: 10px; background: #ffffff; color: #15171b; font: 400 20px/1.35 'Bricolage Grotesque', sans-serif"></textarea></sc-if>
+<div style="display: flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 15px; font-weight: 500"><span>{{ one.when }}</span><sc-if value="{{ one.reading }}" hint-placeholder-val="{{ true }}"><button onClick="{{ one.edit }}" style="height: 44px; padding: 0 12px; margin-left: 4px; border: 0; background: transparent; color: inherit; font: 500 15px Figtree, sans-serif; cursor: pointer">Edit</button></sc-if><sc-if value="{{ one.editing }}" hint-placeholder-val="{{ false }}"><button onClick="{{ one.save }}" style="height: 44px; padding: 0 12px; margin-left: 4px; border: 0; background: transparent; color: inherit; font: 600 15px Figtree, sans-serif; cursor: pointer">Save</button></sc-if></div></div></div>
+<div ref="{{ strip }}" onPointerMove="{{ scrub }}" onPointerDown="{{ scrub }}" role="group" aria-label="All entries, oldest to newest" style="position: relative; flex: none; height: 92px; display: flex; align-items: flex-end; touch-action: none"><sc-for list="{{ slivers }}" as="v" hint-placeholder-count="30"><button onClick="{{ v.go }}" onFocus="{{ v.go }}" aria-label="{{ v.label }}" style="flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: flex-end; cursor: pointer"><i class="sl" style="display: block; width: 100%; height: {{ v.h }}; background: {{ v.c }}; opacity: {{ v.o }}"></i></button></sc-for></div>
+</div></div></div></sc-if>
+<sc-if value="{{ rec }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 99px; background: #15171b; color: #ffffff; font-size: 15px; white-space: nowrap; z-index: 9"><span aria-hidden="true" style="display: flex; align-items: center; gap: 3px; height: 20px"><i class="bar" style="width: 3px; height: 8px; border-radius: 2px; background: #ffffff; animation-delay: -0.1s"></i><i class="bar" style="width: 3px; height: 14px; border-radius: 2px; background: #ffffff; animation-delay: -0.5s"></i><i class="bar" style="width: 3px; height: 20px; border-radius: 2px; background: #ffffff; animation-delay: -0.3s"></i><i class="bar" style="width: 3px; height: 11px; border-radius: 2px; background: #ffffff; animation-delay: -0.7s"></i><i class="bar" style="width: 3px; height: 17px; border-radius: 2px; background: #ffffff; animation-delay: -0.2s"></i><i class="bar" style="width: 3px; height: 9px; border-radius: 2px; background: #ffffff; animation-delay: -0.6s"></i></span><span>Listening</span><span style="font-variant-numeric: tabular-nums">{{ recTime }}</span></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  state = { entries: this.seed(), q: '', editId: null, draft: '', rec: false, recS: 0, hot: null, lay: 'half', open: true, leaving: false, flash: null, sel: null, f: 0, pin: null, hour: null, scrub: null, pal: 0 };
+  seed() {
+    return [[0, 512, "quick note", "Woke up before the alarm and the whole street was quiet."], [0, 565, "dictation", "Leftover pie for breakfast, no regrets. I want to keep today slow. Fix the squeaky kitchen drawer, call Aunt Rosa back, and then nothing at all until the film tonight."], [0, 742, "quick note", "The drawer was one loose screw. Two years of squeaking, one loose screw."], [1, 640, "dictation", "The kids next door built a snowman with a colander for a hat. We stood at the window with coffee and watched them argue about the arms for about ten minutes. Best show on this week."], [1, 1290, "quick note", "Too much food, exactly enough people."], [2, 1105, "typed", "Wrapped the last present with a map because the paper ran out. Looks better than the others."], [3, 455, "quick note", "Idea: label the spice jars on the lids, not the sides."], [3, 1330, "quick note", "Read forty pages and didn't touch my phone once."], [4, 800, "dictation", "Walked the long way round the reservoir. The water was completely flat and there was one heron standing on the old jetty like it owned the place. I should bring the good camera next time and go earlier, before the dog walkers."], [5, 22, "quick note", "Can't sleep. The wind sounds like the sea tonight."], [5, 530, "quick note", "Porridge with burnt sugar on top. Write that one down."], [6, 1180, "dictation", "Pottery class, week three. My bowl collapsed again, but slower than last time, which the teacher says is progress. Everyone's bowls look like the person who made them."], [7, 610, "quick note", "The bakery on Mill Lane does a rye loaf on Saturdays only."], [7, 1015, "typed", "Paint colour for the hallway: the green from the old library doors."], [8, 1260, "quick note", "Rang Sam. Forty minutes about nothing, felt great."], [9, 480, "quick note", "New running shoes. Suspiciously fast."], [9, 845, "quick note", "Lunch outside in December, coat on, sun out."], [10, 1395, "dictation", "I keep thinking about what Priya said, that you don't need a reason to start something, you only need a Tuesday. So on Tuesday I'm going to start the garden plan. Raised beds by the fence, herbs near the door, and one ridiculous sunflower."], [11, 700, "quick note", "The train was late, and I got to finish the chapter."], [13, 515, "quick note", "Frost on the inside of the shed window, like feathers."], [13, 1120, "quick note", "Soup tip: add the lemon after the heat is off."], [14, 955, "dictation", "Finally cleared the box room. Found the postcards from the Lisbon trip, a key that fits nothing, and my old sketchbook. Some of the drawings are honestly not bad. Keeping the key too."], [15, 1310, "quick note", "Learned three chords. My fingers have filed a complaint."], [16, 560, "quick note", "Overheard at the market: these apples have opinions."], [17, 1230, "typed", "Film list: the one with the lighthouse, the one Sam won't stop quoting."], [18, 445, "quick note", "Pink sky for about ninety seconds."], [18, 1065, "dictation", "The garden plan is on paper now. It's mostly arrows. If the beds go in by March there's time for beans, and I can borrow the big drill from next door instead of buying one."], [20, 780, "quick note", "Found a shortcut through the allotments."], [21, 1350, "quick note", "Good tired today, not bad tired."], [22, 625, "dictation", "Pancakes went wrong and then went right. The trick was a hotter pan and more patience, which is probably true of other things as well."], [23, 1140, "quick note", "The choir practises on Thursdays with the windows open."], [24, 35, "quick note", "Dreamt the house had one more room."], [25, 900, "quick note", "Returned the library books. Left with more library books."], [26, 1205, "dictation", "Pottery class, week one. I made something. It might be a cup. The clay does whatever you're worried it will do, so the whole evening is really about not worrying."], [28, 735, "quick note", "Heron at the reservoir again, same post."], [29, 1275, "typed", "Try the café with the blue door before it gets famous."], [30, 500, "quick note", "First proper frost. Scraped the car with a library card."], [31, 1045, "dictation", "Started talking to this thing instead of typing. It feels odd for the first ten seconds and then it doesn't. I say more than I'd write, and it sounds more like me."], [33, 820, "quick note", "The big oak dropped all its leaves in one afternoon."], [34, 1160, "quick note", "Note to self: the good scissors live in the blue tin."]].map((r, i) => ({ id: i, d: r[0], m: r[1], kind: r[2], text: r[3], secs: r[2] === 'typed' ? 0 : Math.max(3, Math.round(r[3].split(' ').length / 2.4)) }));
+  }
+  date(d, o) { const n = new Date(2026, 11, 26 - d); return n.toLocaleDateString('en-US', o); }
+  dayName(d) { return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : this.date(d, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  time(m) { const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); }
+  meta(e) { return this.time(e.m) + ' · ' + e.kind + (e.secs ? ' · ' + e.secs + 's' : ''); }
+  hit(e) { const q = this.state.q.trim().toLowerCase(); return !q || e.text.toLowerCase().includes(q); }
+  still() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  now() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+  rnd(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+  sorted() { return [...this.state.entries].sort((a, b) => a.d - b.d || b.m - a.m); }
+  row(e) {
+    const editing = this.state.editId === e.id;
+    return { ...e, meta: this.meta(e), day: this.dayName(e.d), editing, reading: !editing,
+      edit: () => this.setState({ editId: e.id, draft: e.text }),
+      save: () => this.setState((s) => ({ editId: null, entries: s.entries.map((x) => x.id === e.id ? { ...x, text: s.draft } : x) })) };
+  }
+  record() {
+    if (!this.state.rec) {
+      this.t0 = performance.now() / 1000;
+      this.setState({ rec: true, recS: 0, hot: null, pin: null, flash: null, editId: null });
+      this.timer = setInterval(() => this.setState((s) => ({ recS: s.recS + 1 })), 1000);
+      return;
+    }
+    clearInterval(this.timer);
+    this.setState((s) => {
+      const e = { id: s.entries.length, d: 0, m: this.now(), kind: 'quick note', secs: Math.max(1, s.recS), text: 'Your words would land here a moment after you stop talking.' };
+      this.born = { id: e.id, t: performance.now() / 1000 };
+      return { rec: false, q: '', entries: [e, ...s.entries], flash: e.id };
+    });
+    clearTimeout(this.t3);
+    this.t3 = setTimeout(() => this.setState({ flash: null }), 6000);
+  }
+  base() {
+    const s = this.state;
+    return { q: s.q, draft: s.draft, rec: s.rec, quiet: !s.rec, recTime: Math.floor(s.recS / 60) + ':' + String(s.recS % 60).padStart(2, '0'), recLabel: s.rec ? 'Stop' : 'Dictate',
+      setQ: (ev) => this.setState({ q: ev.target.value }), setDraft: (ev) => this.setState({ draft: ev.target.value }), record: () => this.record() };
+  }
+
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.t3); clearTimeout(this.t4); }
+  hide(ms) { this.setState({ leaving: true, sel: null, editId: null }); clearTimeout(this.t4); this.t4 = setTimeout(() => this.setState({ open: false, leaving: false, q: '' }), this.still() ? 0 : ms); }
+  shared(ms) {
+    const s = this.state, fl = s.entries.find((e) => e.id === s.flash);
+    return { ...this.base(), up: s.open, shut: !s.open, talkLabel: s.rec ? 'Let go' : 'Hold to talk, Ctrl + Alt + K', show: () => this.setState({ open: true, leaving: false, flash: null }), hide: () => this.hide(ms),
+      peek: !s.open && !!fl, peekText: fl ? fl.text : '', peekMeta: fl ? this.meta(fl) : '' };
+  }
+  mix(a, b, t) { const p = (h, i) => parseInt(h.slice(i, i + 2), 16), q = (i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16).padStart(2, '0'); return '#' + q(1) + q(3) + q(5); }
+  lum(h) { const p = (i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2); return p(1) * 0.2126 + p(3) * 0.7152 + p(5) * 0.0722; }
+  hue(m) { const K = [[0, '#131842', '#2a3270'], [300, '#1f2560', '#3a4390'], [380, '#e98f8c', '#ffc6a0'], [450, '#ffc3a1', '#fff0b5'], [570, '#a9dbf0', '#fff7cd'], [780, '#7cc4ee', '#fff3b8'], [930, '#8dc9ea', '#fff0ae'], [1020, '#ffc27a', '#fff0b0'], [1090, '#f58a63', '#ffd08a'], [1160, '#8a4d9c', '#ff9d7a'], [1250, '#2f2c74', '#5553a8'], [1440, '#131842', '#2a3270']], i = Math.max(1, K.findIndex((k) => k[0] >= m)), a = K[i - 1], b = K[i], q = (m - a[0]) / (b[0] - a[0]); return [this.mix(a[1], b[1], q), this.mix(a[2], b[2], q)]; }
+  inkOn(c) { const l = this.lum(c); return 1.05 / (l + 0.05) > (l + 0.05) / 0.06 ? '#ffffff' : '#141a30'; }
+  win = (n) => { if (n && n !== this.wn) { this.wn = n; n.addEventListener('wheel', (ev) => { if (this.state.editId !== null) return; ev.preventDefault(); this.acc = (this.acc || 0) + (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY); if (Math.abs(this.acc) < 50) return; const k = Math.sign(this.acc); this.acc = 0; this.setState((s) => ({ f: Math.max(0, Math.min(s.entries.length - 1, s.f + k)) })); }, { passive: false }); } };
+  strip = (n) => { this.sn = n; };
+  scrub = (ev) => { if (!this.sn || this.state.editId !== null) return; const b = this.sn.getBoundingClientRect(), n = this.state.entries.length, i = n - 1 - Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - b.left) / b.width * n))); if (i !== this.state.f) this.setState({ f: i }); };
+  renderVals() {
+    const s = this.state, b = this.shared(380), all = this.sorted(), n = all.length, f = Math.min(s.f, n - 1), e = all[f], [bg, sun] = this.hue(e.m), day = e.m > 340 && e.m < 1200, u = day ? (e.m - 340) / 860 : ((e.m + 1440 - 1200) % 1440) / 580, q = s.q.trim(), [pb] = this.hue(this.now());
+    if (this.lf !== e.id) { this.lf = e.id; this.fl = !this.fl; }
+    const len = e.text.length, small = typeof window !== 'undefined' && window.innerWidth < 560, max = len < 50 ? 54 : len < 95 ? 45 : len < 150 ? 36 : 29;
+    return { ...b, bg, sun: this.mix(bg, sun, day ? 0.82 : 0.6), ink: this.inkOn(this.mix(bg, sun, 0.2)), peekBg: pb, peekInk: this.inkOn(pb), sr: day ? '210px' : '130px', sx: 8 + u * 84 + '%', sy: 82 - Math.sin(u * Math.PI) * 60 + '%', win: this.win, strip: this.strip, scrub: this.scrub, size: (small ? Math.round(max * 0.72) : max) + 'px', turn: (this.fl ? 'up' : 'upp') + ' .45s cubic-bezier(.2,.8,.2,1)',
+      one: { ...this.row(e), when: this.dayName(e.d) + ', ' + this.time(e.m) },
+      slivers: all.map((x, i) => { const d = Math.abs(i - f), m = !q || this.hit(x); return { c: this.hue(x.m)[i === f ? 1 : 0] === bg && i !== f ? this.mix(bg, this.inkOn(bg), 0.22) : i === f ? this.inkOn(bg) : this.mix(this.hue(x.m)[0], '#ffffff', 0.12), h: Math.max(14, 14 + 66 * Math.exp(-d * d / 5)) + 'px', o: m ? 1 : 0.18, label: this.dayName(x.d) + ', ' + this.time(x.m), go: () => { if (this.state.editId === null) this.setState({ f: i }); } }; }).reverse(),
+      find: (ev) => { const v = ev.target.value, i = all.findIndex((x) => v.trim() && x.text.toLowerCase().includes(v.trim().toLowerCase())); this.setState({ q: v, ...(i >= 0 ? { f: i } : {}) }); }, blind: s.leaving ? 'lidshut .36s cubic-bezier(.6,0,.8,.4) both' : 'lidopen .55s cubic-bezier(.2,.9,.2,1)' };
+  }
+}
+</script>
+</body>
+</html>

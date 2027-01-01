@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lens</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#b9c4bd}a{color:#d9ffe6}a:hover{color:#fff}
+input::placeholder{color:#a5d6bb;opacity:1}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffffff;outline-offset:-3px}
+.r{transition:height .16s ease-out,font-size .16s ease-out,color .16s,opacity .2s}
+@keyframes part{0%{clip-path:inset(50% 50%)}35%{clip-path:inset(49.8% 0)}100%{clip-path:inset(0)}}
+@keyframes shutx{0%{clip-path:inset(0)}65%{clip-path:inset(49.8% 0)}100%{clip-path:inset(50% 50%)}}
+@keyframes peekx{0%{clip-path:inset(0 50%)}100%{clip-path:inset(0)}}
+@keyframes bar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.bar{animation:bar .9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: #b9c4bd; font-family: Figtree, sans-serif">
+<sc-if value="{{ shut }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center">
+<p style="margin: 0; font-size: 17px; color: #0b2a20">The journal is closed. This is your desktop.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px"><button onClick="{{ show }}" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 8px; background: #ffffff; color: #15171b; font: 600 16px Figtree, sans-serif; cursor: pointer">Open with Ctrl + Alt + O</button><button onClick="{{ record }}" style="min-height: 48px; padding: 0 20px; border: 2px solid #0b2a20; border-radius: 8px; background: transparent; color: #0b2a20; font: 600 16px Figtree, sans-serif; cursor: pointer">{{ talkLabel }}</button></div></div></sc-if>
+<sc-if value="{{ peek }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 0; right: 0; bottom: 12%; background: #043a2d; color: #ffffff; padding: 16px 24px; font-family: 'Schibsted Grotesk', sans-serif; font-size: clamp(20px, 3vw, 38px); line-height: 1.15; letter-spacing: -0.02em; text-align: center; animation: peekx .45s cubic-bezier(.2,.8,.2,1)">{{ peekText }}</div></sc-if>
+<sc-if value="{{ up }}" hint-placeholder-val="{{ true }}"><div style="position: absolute; inset: 0; background: #043a2d; color: #9ce0bb; font-family: 'Schibsted Grotesk', sans-serif; display: flex; flex-direction: column; animation: {{ blind }}">
+<div style="display: flex; align-items: center; padding: 0 clamp(12px, 2vw, 28px); font-family: Figtree, sans-serif"><input aria-label="Search entries" placeholder="Search" value="{{ q }}" onChange="{{ setQ }}" style="flex: 1 1 0; min-width: 0; height: 56px; border: 0; background: transparent; padding: 0; font: 500 18px 'Schibsted Grotesk', sans-serif; color: #ffffff"><button onClick="{{ record }}" style="height: 56px; padding: 0 16px; border: 0; background: transparent; color: #ffffff; font: 600 16px 'Schibsted Grotesk', sans-serif; cursor: pointer">{{ recLabel }}</button><button onClick="{{ hide }}" style="height: 56px; padding: 0 0 0 16px; border: 0; background: transparent; color: #ffffff; font: 600 16px 'Schibsted Grotesk', sans-serif; cursor: pointer">Close</button></div>
+<div ref="{{ list }}" onPointerMove="{{ track }}" onPointerDown="{{ track }}" style="flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; padding-bottom: 10px; cursor: default">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="20"><article class="r" style="height: {{ r.h }}; font-size: {{ r.fs }}; color: {{ r.ink }}; opacity: {{ r.o }}; background: {{ r.bg }}; display: flex; align-items: {{ r.al }}; gap: clamp(10px, 1.6vw, 24px); padding: 0 clamp(12px, 2vw, 28px); box-sizing: border-box; overflow: hidden; line-height: 1.12; letter-spacing: -0.02em">
+<sc-if value="{{ r.far }}" hint-placeholder-val="{{ true }}"><button onClick="{{ r.go }}" onFocus="{{ r.go }}" style="flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: inherit; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden"><span style="flex: 0 0 6.4em; overflow: hidden">{{ r.when }}</span><span>{{ r.text }}</span></button></sc-if>
+<sc-if value="{{ r.near }}" hint-placeholder-val="{{ false }}"><div style="flex: 1 1 0; min-width: 0; padding: 14px 0; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: center; gap: 16px; font: 500 15px Figtree, sans-serif; letter-spacing: 0; min-height: 30px"><span>{{ r.day }}, {{ r.meta }}</span>
+<sc-if value="{{ r.reading }}" hint-placeholder-val="{{ true }}"><button onClick="{{ r.edit }}" style="min-height: 44px; margin: -7px 0; padding: 0 10px; border: 0; background: transparent; color: #043a2d; font: 600 15px Figtree, sans-serif; text-decoration: underline; cursor: pointer">Edit</button></sc-if><sc-if value="{{ r.editing }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.save }}" style="min-height: 44px; margin: -7px 0; padding: 0 10px; border: 0; background: transparent; color: #043a2d; font: 600 15px Figtree, sans-serif; text-decoration: underline; cursor: pointer">Save</button></sc-if></div>
+<sc-if value="{{ r.reading }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: {{ r.bigfs }}; line-height: 1.1; font-weight: 500; letter-spacing: -0.03em; text-wrap: pretty">{{ r.text }}</p></sc-if><sc-if value="{{ r.editing }}" hint-placeholder-val="{{ false }}"><textarea aria-label="Entry text" value="{{ draft }}" onChange="{{ setDraft }}" rows="3" style="width: 100%; box-sizing: border-box; padding: 8px; border: 2px solid #043a2d; border-radius: 0; background: #ffffff; color: #043a2d; font: 500 20px/1.25 'Schibsted Grotesk', sans-serif; touch-action: auto"></textarea></sc-if></div></sc-if>
+</article></sc-for>
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 40px 28px; font-size: 32px; color: #ffffff">You haven’t said that yet.</p></sc-if>
+</div>
+</div></sc-if>
+<sc-if value="{{ rec }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 99px; background: #15171b; color: #ffffff; font-size: 15px; white-space: nowrap; z-index: 9"><span aria-hidden="true" style="display: flex; align-items: center; gap: 3px; height: 20px"><i class="bar" style="width: 3px; height: 8px; border-radius: 2px; background: #ffffff; animation-delay: -0.1s"></i><i class="bar" style="width: 3px; height: 14px; border-radius: 2px; background: #ffffff; animation-delay: -0.5s"></i><i class="bar" style="width: 3px; height: 20px; border-radius: 2px; background: #ffffff; animation-delay: -0.3s"></i><i class="bar" style="width: 3px; height: 11px; border-radius: 2px; background: #ffffff; animation-delay: -0.7s"></i><i class="bar" style="width: 3px; height: 17px; border-radius: 2px; background: #ffffff; animation-delay: -0.2s"></i><i class="bar" style="width: 3px; height: 9px; border-radius: 2px; background: #ffffff; animation-delay: -0.6s"></i></span><span>Listening</span><span style="font-variant-numeric: tabular-nums">{{ recTime }}</span></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  state = { entries: this.seed(), q: '', editId: null, draft: '', rec: false, recS: 0, hot: null, lay: 'half', open: true, leaving: false, flash: null, sel: null, f: 3.5 };
+  seed() {
+    return [[0, 512, "quick note", "Woke up before the alarm and the whole street was quiet."], [0, 565, "dictation", "Leftover pie for breakfast, no regrets. I want to keep today slow. Fix the squeaky kitchen drawer, call Aunt Rosa back, and then nothing at all until the film tonight."], [0, 742, "quick note", "The drawer was one loose screw. Two years of squeaking, one loose screw."], [1, 640, "dictation", "The kids next door built a snowman with a colander for a hat. We stood at the window with coffee and watched them argue about the arms for about ten minutes. Best show on this week."], [1, 1290, "quick note", "Too much food, exactly enough people."], [2, 1105, "typed", "Wrapped the last present with a map because the paper ran out. Looks better than the others."], [3, 455, "quick note", "Idea: label the spice jars on the lids, not the sides."], [3, 1330, "quick note", "Read forty pages and didn't touch my phone once."], [4, 800, "dictation", "Walked the long way round the reservoir. The water was completely flat and there was one heron standing on the old jetty like it owned the place. I should bring the good camera next time and go earlier, before the dog walkers."], [5, 22, "quick note", "Can't sleep. The wind sounds like the sea tonight."], [5, 530, "quick note", "Porridge with burnt sugar on top. Write that one down."], [6, 1180, "dictation", "Pottery class, week three. My bowl collapsed again, but slower than last time, which the teacher says is progress. Everyone's bowls look like the person who made them."], [7, 610, "quick note", "The bakery on Mill Lane does a rye loaf on Saturdays only."], [7, 1015, "typed", "Paint colour for the hallway: the green from the old library doors."], [8, 1260, "quick note", "Rang Sam. Forty minutes about nothing, felt great."], [9, 480, "quick note", "New running shoes. Suspiciously fast."], [9, 845, "quick note", "Lunch outside in December, coat on, sun out."], [10, 1395, "dictation", "I keep thinking about what Priya said, that you don't need a reason to start something, you only need a Tuesday. So on Tuesday I'm going to start the garden plan. Raised beds by the fence, herbs near the door, and one ridiculous sunflower."], [11, 700, "quick note", "The train was late, and I got to finish the chapter."], [13, 515, "quick note", "Frost on the inside of the shed window, like feathers."], [13, 1120, "quick note", "Soup tip: add the lemon after the heat is off."], [14, 955, "dictation", "Finally cleared the box room. Found the postcards from the Lisbon trip, a key that fits nothing, and my old sketchbook. Some of the drawings are honestly not bad. Keeping the key too."], [15, 1310, "quick note", "Learned three chords. My fingers have filed a complaint."], [16, 560, "quick note", "Overheard at the market: these apples have opinions."], [17, 1230, "typed", "Film list: the one with the lighthouse, the one Sam won't stop quoting."], [18, 445, "quick note", "Pink sky for about ninety seconds."], [18, 1065, "dictation", "The garden plan is on paper now. It's mostly arrows. If the beds go in by March there's time for beans, and I can borrow the big drill from next door instead of buying one."], [20, 780, "quick note", "Found a shortcut through the allotments."], [21, 1350, "quick note", "Good tired today, not bad tired."], [22, 625, "dictation", "Pancakes went wrong and then went right. The trick was a hotter pan and more patience, which is probably true of other things as well."], [23, 1140, "quick note", "The choir practises on Thursdays with the windows open."], [24, 35, "quick note", "Dreamt the house had one more room."], [25, 900, "quick note", "Returned the library books. Left with more library books."], [26, 1205, "dictation", "Pottery class, week one. I made something. It might be a cup. The clay does whatever you're worried it will do, so the whole evening is really about not worrying."], [28, 735, "quick note", "Heron at the reservoir again, same post."], [29, 1275, "typed", "Try the café with the blue door before it gets famous."], [30, 500, "quick note", "First proper frost. Scraped the car with a library card."], [31, 1045, "dictation", "Started talking to this thing instead of typing. It feels odd for the first ten seconds and then it doesn't. I say more than I'd write, and it sounds more like me."], [33, 820, "quick note", "The big oak dropped all its leaves in one afternoon."], [34, 1160, "quick note", "Note to self: the good scissors live in the blue tin."]].map((r, i) => ({ id: i, d: r[0], m: r[1], kind: r[2], text: r[3], secs: r[2] === 'typed' ? 0 : Math.max(3, Math.round(r[3].split(' ').length / 2.4)) }));
+  }
+  date(d, o) { const n = new Date(2026, 11, 26 - d); return n.toLocaleDateString('en-US', o); }
+  dayName(d) { return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : this.date(d, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  time(m) { const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); }
+  meta(e) { return this.time(e.m) + ' · ' + e.kind + (e.secs ? ' · ' + e.secs + 's' : ''); }
+  hit(e) { const q = this.state.q.trim().toLowerCase(); return !q || e.text.toLowerCase().includes(q); }
+  still() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  now() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+  rnd(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+  sorted() { return [...this.state.entries].sort((a, b) => a.d - b.d || b.m - a.m); }
+  row(e) {
+    const editing = this.state.editId === e.id;
+    return { ...e, meta: this.meta(e), day: this.dayName(e.d), editing, reading: !editing,
+      edit: () => this.setState({ editId: e.id, draft: e.text }),
+      save: () => this.setState((s) => ({ editId: null, entries: s.entries.map((x) => x.id === e.id ? { ...x, text: s.draft } : x) })) };
+  }
+  record() {
+    if (!this.state.rec) {
+      this.t0 = performance.now() / 1000;
+      this.setState({ rec: true, recS: 0, hot: null, flash: null, editId: null });
+      this.timer = setInterval(() => this.setState((s) => ({ recS: s.recS + 1 })), 1000);
+      return;
+    }
+    clearInterval(this.timer);
+    this.setState((s) => {
+      const e = { id: s.entries.length, d: 0, m: this.now(), kind: 'quick note', secs: Math.max(1, s.recS), text: 'Your words would land here a moment after you stop talking.' };
+      this.born = { id: e.id, t: performance.now() / 1000 };
+      return { rec: false, q: '', entries: [e, ...s.entries], flash: e.id };
+    });
+    clearTimeout(this.t3);
+    this.t3 = setTimeout(() => this.setState({ flash: null }), 6000);
+  }
+  base() {
+    const s = this.state;
+    return { q: s.q, draft: s.draft, rec: s.rec, quiet: !s.rec, recTime: Math.floor(s.recS / 60) + ':' + String(s.recS % 60).padStart(2, '0'), recLabel: s.rec ? 'Stop' : 'Dictate',
+      setQ: (ev) => this.setState({ q: ev.target.value }), setDraft: (ev) => this.setState({ draft: ev.target.value }), record: () => this.record() };
+  }
+
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.t3); clearTimeout(this.t4); }
+  hide(ms) { this.setState({ leaving: true, sel: null, editId: null }); clearTimeout(this.t4); this.t4 = setTimeout(() => this.setState({ open: false, leaving: false, q: '' }), this.still() ? 0 : ms); }
+  shared(ms) {
+    const s = this.state, fl = s.entries.find((e) => e.id === s.flash);
+    return { ...this.base(), up: s.open, shut: !s.open, talkLabel: s.rec ? 'Let go' : 'Hold to talk, Ctrl + Alt + K', show: () => this.setState({ open: true, leaving: false, flash: null }), hide: () => this.hide(ms),
+      peek: !s.open && !!fl, peekText: fl ? fl.text : '', peekMeta: fl ? this.meta(fl) : '' };
+  }
+  list = (n) => { this.box = n; if (n && !this.H) { this.H = n.clientHeight - 10; this.W = n.clientWidth; this.ro = new ResizeObserver(() => { if (!this.box) return; this.H = this.box.clientHeight - 10; this.W = this.box.clientWidth; this.forceUpdate(); }); this.ro.observe(n); } };
+  track = (ev) => {
+    if (this.state.editId !== null || !this.box) return;
+    const b = this.box.getBoundingClientRect(), hs = this.hs || [];
+    let y = (ev.clientY - b.top) * (this.box.clientHeight / b.height || 1), i = 0;
+    while (i < hs.length - 1 && y > hs[i]) { y -= hs[i]; i++; }
+    if (i !== Math.floor(this.state.f)) this.setState({ f: i + 0.5 });
+  };
+  renderVals() {
+    const s = this.state, b = this.shared(420), all = this.sorted().filter((e) => this.hit(e)), n = all.length, H = this.H || 720, W = this.W || 1280, f = Math.min(s.f, Math.max(0, n - 0.01)), cur = Math.floor(f);
+    const len = n ? all[cur].text.length : 0, bigfs = Math.max(20, Math.min(76, Math.sqrt((W - 60) * H * 0.3 / Math.max(24, len) * 1.7))), per = Math.max(8, (W - 60) / (bigfs * 0.5));
+    const focus = s.editId !== null ? 190 : Math.min(H * 0.6, 66 + Math.ceil(len / per + 0.25) * bigfs * 1.1), wt = all.map((_, i) => i === cur ? 0 : 1 + 2.6 * Math.exp(-Math.pow((i + 0.5 - f) / 2.4, 2))), sum = wt.reduce((a, x) => a + x, 0) || 1, cap = 58;
+    const rows = all.map((e, i) => { const near = i === cur, h = near ? focus : Math.min(cap, wt[i] / sum * (H - focus));
+      return { ...this.row(e), near, far: !near, h: h + 'px', fs: h * 0.74 + 'px', bigfs: bigfs + 'px', al: near ? 'flex-start' : 'center', ink: near ? '#043a2d' : '#9ce0bb', bg: near ? '#b9f5d0' : 'transparent', o: 1, when: this.dayName(e.d), go: () => this.setState({ f: i + 0.5, editId: null }) }; });
+    this.hs = rows.map((r) => parseFloat(r.h));
+    return { ...b, list: this.list, track: this.track, rows, none: !n, blind: s.leaving ? 'shutx .4s cubic-bezier(.6,0,.4,1) both' : 'part .6s cubic-bezier(.6,0,.2,1)' };
+  }
+}
+</script>
+</body>
+</html>
