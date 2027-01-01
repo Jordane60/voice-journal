@@ -1,6 +1,7 @@
 # Project history
 
-A snapshot taken on January 1, 2027, kept on this branch for reference. The app
+A snapshot taken on January 1, 2027, kept on this branch for reference. AI agents
+coordinating work on the project should start with [ORCHESTRATOR.md](ORCHESTRATOR.md). The app
 itself is everything outside this folder, as it was on `main` at the time.
 All journal text in the mockups is made-up sample content.
 
