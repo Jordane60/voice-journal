@@ -17,13 +17,6 @@ Hold **Ctrl + Alt + K** while you speak. Release it to save a timestamped entry
 in today's Markdown file. A small waveform shows when the microphone is live,
 so you can keep writing, reading, or working in the app you already have open.
 
-## How this started
-
-Voice Journal began as a small personal note-taking app: press a shortcut, say
-a thought, and keep it in a Markdown file. It has since also become an
-exploration of agentic design, meaning what happens when AI agents help design,
-build, and refine a real app while a person sets the direction.
-
 ## Get started
 
 1. Open [Voice Journal builds on main](https://github.com/Jordane60/voice-journal/actions/workflows/build-windows.yml?query=branch%3Amain).
@@ -102,3 +95,10 @@ npm run build:dev
 
 Use synthetic examples for bug reports and screenshots. Leave personal notes,
 recordings, speech models, and local settings out of contributions.
+
+## How this started
+
+Voice Journal began as a small personal note-taking app: press a shortcut, say
+a thought, and keep it in a Markdown file. It has since also become an
+exploration of agentic design, meaning what happens when AI agents help design,
+build, and refine a real app while a person sets the direction.
