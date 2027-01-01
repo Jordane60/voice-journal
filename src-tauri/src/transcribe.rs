@@ -98,14 +98,29 @@ impl Transcriber {
 /// Removes Whisper's non-speech markers such as "[BLANK_AUDIO]" or "(music)".
 pub fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut depth = 0i32;
+    // Keep text until a matching closer confirms a marker.
+    let mut squares = Vec::new();
+    let mut parens = Vec::new();
     for c in text.chars() {
-        match c {
-            '[' | '(' => depth += 1,
-            ']' | ')' if depth > 0 => depth -= 1,
-            _ if depth == 0 => out.push(c),
-            _ => {}
+        let (opens, other) = match c {
+            '[' | ']' => (&mut squares, &mut parens),
+            '(' | ')' => (&mut parens, &mut squares),
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        if matches!(c, '[' | '(') {
+            opens.push(out.len());
+        } else if let Some(start) = opens.pop() {
+            out.truncate(start);
+            // Discard unmatched openers inside the removed marker.
+            while other.last().is_some_and(|&pos| pos > start) {
+                other.pop();
+            }
+            continue;
         }
+        out.push(c);
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -115,5 +130,26 @@ mod tests {
     #[test]
     fn clean_markers() {
         assert_eq!(super::clean(" [BLANK_AUDIO] Hello  there (music) "), "Hello there");
+    }
+
+    #[test]
+    fn clean_keeps_unclosed_and_mismatched_brackets() {
+        let text = "Call Mia (about the boat and then buy milk";
+        assert_eq!(super::clean(text), text);
+        assert_eq!(super::clean("  café ]  [one)\nmore "), "café ] [one) more");
+        assert_eq!(super::clean("(two] words"), "(two] words");
+    }
+
+    #[test]
+    fn clean_removes_complete_markers_after_unclosed_openers() {
+        assert_eq!(
+            super::clean("Pack the tent [ and [BLANK_AUDIO] the stove"),
+            "Pack the tent [ and the stove"
+        );
+        assert_eq!(
+            super::clean("Go (now (music) [a [b] (c)] home"),
+            "Go (now home"
+        );
+        assert_eq!(super::clean("A [noise (] keep ) this"), "A keep ) this");
     }
 }
