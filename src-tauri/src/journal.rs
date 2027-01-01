@@ -122,7 +122,7 @@ impl Journal {
             .filter(|d| {
                 q.is_empty()
                     || fs::read_to_string(self.day_file(*d))
-                        .map(|t| t.to_lowercase().contains(&q))
+                        .map(|t| history_text(&t).to_lowercase().contains(&q))
                         .unwrap_or(false)
             })
             .map(|d| DayInfo {
@@ -240,6 +240,22 @@ fn normalize_newlines(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\r', "\n")
 }
 
+/// Preserve line endings for searches that span multiple lines.
+fn history_text(markdown: &str) -> String {
+    let mut visible = String::with_capacity(markdown.len());
+    for line in markdown.split_inclusive('\n') {
+        if line.starts_with("## ") {
+            let heading = line.trim_end_matches(['\r', '\n']);
+            let unpinned = heading.strip_suffix(crate::pins::PIN).unwrap_or(heading);
+            visible.push_str(crate::recovery::display_heading(unpinned));
+            visible.push_str(&line[heading.len()..]);
+        } else {
+            visible.push_str(line);
+        }
+    }
+    visible
+}
+
 /// Number of "## " entry headings.
 pub fn count_entries(s: &str) -> usize {
     s.lines().filter(|l| l.starts_with("## ")).count()
@@ -313,6 +329,41 @@ mod tests {
         let days = j.list_days("later");
         assert_eq!(days.len(), 1);
         assert!(j.list_days("nothing-like-this").is_empty());
+    }
+
+    #[test]
+    fn history_hides_only_entry_marker_suffixes() {
+        let j = tmp_journal();
+        let pin = crate::pins::PIN;
+        let audio = " <!-- vj:audio:123456789012345 -->";
+        let raw = format!(
+            "# Saturday\n## typed{pin}\r\nThoughts\n## recovered{audio}\n## both{audio}{pin}"
+        );
+        fs::write(j.dir.join("2026-12-12.md"), &raw).unwrap();
+        for query in ["pin", "audio", "123456789012345", "vj:", "<!--"] {
+            assert!(j.list_days(query).is_empty(), "{query}");
+        }
+        for query in ["Saturday", " TYPED ", "recovered", "both", "Thoughts"] {
+            assert_eq!(j.list_days(query).len(), 1, "{query}");
+        }
+        assert_eq!(j.read_day("2026-12-12").unwrap().text, normalize_newlines(&raw));
+        assert_eq!(fs::read_to_string(j.dir.join("2026-12-12.md")).unwrap(), raw);
+
+        let body = format!("## typed\nA pin\nLiteral{pin}\nLiteral{audio}");
+        fs::write(j.dir.join("2026-12-13.md"), body).unwrap();
+        for query in ["pin", pin, audio] {
+            let days = j.list_days(query);
+            assert_eq!(days.len(), 1);
+            assert_eq!(days[0].date, "2026-12-13");
+        }
+    }
+
+    #[test]
+    fn empty_history_query_includes_unreadable_days() {
+        let j = tmp_journal();
+        fs::write(j.dir.join("2026-12-12.md"), [0xff]).unwrap();
+        assert_eq!(j.list_days("").len(), 1);
+        assert!(j.list_days("typed").is_empty());
     }
 
     #[test]
